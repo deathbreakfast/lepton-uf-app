@@ -716,7 +716,7 @@ pub fn DeviceDialogs(
                         </div>
                         <div data-testid=format!("{prefix}-sign-out-submit")>
                             <Button
-                                appearance=ButtonAppearance::Danger
+                                appearance=ButtonAppearance::Primary
                                 disabled=Signal::derive(move || busy.get())
                                 on_click=Callback::new(sign_out)
                             >

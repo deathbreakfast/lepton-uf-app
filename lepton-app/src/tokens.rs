@@ -686,12 +686,48 @@ fn status_badge(status: TokenStatus) -> AnyView {
     .into_any()
 }
 
+/// One personal token on a phone: label, APIs, dates, status and Revoke.
+#[component]
+fn TokenListRow(
+    token: PersonalTokenView,
+    revoking: RwSignal<Option<PersonalTokenView>>,
+) -> impl IntoView {
+    let dates = format!(
+        "Created {} · Expires {} · Last used {}",
+        token.created_on,
+        token.expires_on,
+        token.last_used_on.clone().unwrap_or_else(|| "never".into())
+    );
+    let active = token.status == TokenStatus::Active;
+    let revoke_id = format!("your-tokens-revoke-{}", token.label);
+    let (label, scopes, status) = (token.label.clone(), token.scopes.clone(), token.status);
+    view! {
+        <div data-testid="your-tokens-row">
+            <Flex justify=FlexJustify::SpaceBetween align=FlexAlign::Center gap=FlexGap::Small wrap=FlexWrap::Wrap>
+                <Flex vertical=true gap=FlexGap::Small>
+                    <Body1>{label}</Body1>
+                    <ScopeBadges keys=scopes />
+                    <Caption1>{dates}</Caption1>
+                    {status_badge(status)}
+                </Flex>
+                {active.then(|| view! {
+                    <div data-testid=revoke_id>
+                        <Button size=ButtonSize::Small on_click=Callback::new(move |_| revoking.set(Some(token.clone())))>
+                            "Revoke"
+                        </Button>
+                    </div>
+                })}
+            </Flex>
+        </div>
+    }
+}
+
 #[component]
 fn TokensTable(tokens: Vec<PersonalTokenView>, on_changed: Callback<()>) -> impl IntoView {
     use orbital_data::{DataRecord, DataValue};
     use orbital_datatable::{
-        DataTable, DataTableColumnDef, DataTableFeatures, DataTableRowModel, DataTableSource,
-        DataTableToolbarConfig, ListViewConfig, PagingMode,
+        DataTable, DataTableColumnDef, DataTableRowModel, DataTableSource, DataTableToolbarConfig,
+        PagingMode,
     };
 
     let narrow = use_breakpoint_down(Breakpoint::Md);
@@ -792,13 +828,24 @@ fn TokensTable(tokens: Vec<PersonalTokenView>, on_changed: Callback<()>) -> impl
             </div>
         })}
         <div data-testid="your-tokens-table">
-            {move || {
-                let features = if narrow.get() { DataTableFeatures::LIST_VIEW } else { DataTableFeatures::empty() };
+            {move || if narrow.get() {
+                // Below md the table's list view shows fields as text only, with no Revoke
+                // button, so phones get a card list instead.
+                let list = by_id.get_value();
+                view! {
+                    <Card>
+                        <CardContent>
+                            <Flex vertical=true gap=FlexGap::Medium>
+                                {list.into_iter().map(|t| view! { <TokenListRow token=t revoking=revoking /> }).collect_view()}
+                            </Flex>
+                        </CardContent>
+                    </Card>
+                }.into_any()
+            } else {
                 view! {
                     <DataTable
                         data_source=DataTableSource::Client(rows)
                         paging=PagingMode::None
-                        features=features
                         toolbar_config=DataTableToolbarConfig {
                             quick_search: false,
                             filter_panel: false,
@@ -806,13 +853,11 @@ fn TokensTable(tokens: Vec<PersonalTokenView>, on_changed: Callback<()>) -> impl
                             pivot: false,
                             export_menu: false,
                         }
-                        list_view=ListViewConfig::new("token")
-                            .with_secondary_fields(vec!["expires".into(), "status".into(), "actions".into()])
                         columns=columns()
                         sortable=false
                         auto_row_height=true
                     />
-                }
+                }.into_any()
             }}
         </div>
         <Dialog open=open>
@@ -829,7 +874,7 @@ fn TokensTable(tokens: Vec<PersonalTokenView>, on_changed: Callback<()>) -> impl
                             "Cancel"
                         </Button>
                         <div data-testid="your-tokens-revoke-submit">
-                            <Button appearance=ButtonAppearance::Danger on_click=Callback::new(confirm)>
+                            <Button appearance=ButtonAppearance::Primary on_click=Callback::new(confirm)>
                                 "Revoke"
                             </Button>
                         </div>

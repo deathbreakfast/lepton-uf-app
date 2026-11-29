@@ -1041,7 +1041,7 @@ fn TokenRow(
                                 "Cancel"
                             </Button>
                             <div data-testid="service-user-token-revoke-submit">
-                                <Button appearance=ButtonAppearance::Danger on_click=Callback::new(confirm)>
+                                <Button appearance=ButtonAppearance::Primary on_click=Callback::new(confirm)>
                                     "Revoke"
                                 </Button>
                             </div>

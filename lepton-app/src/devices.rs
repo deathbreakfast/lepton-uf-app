@@ -14,8 +14,8 @@ use leptos_router::hooks::use_navigate;
 use leptos_router::{lazy_route, LazyRoute};
 use orbital_data::{DataRecord, DataValue};
 use orbital_datatable::{
-    DataTable, DataTableColumnDef, DataTableEvents, DataTableFeatures, DataTableRowModel,
-    DataTableSource, DataTableToolbarConfig, ListViewConfig, PagingMode,
+    DataTable, DataTableColumnDef, DataTableEvents, DataTableRowModel, DataTableSource,
+    DataTableToolbarConfig, PagingMode,
 };
 use uf_product::components::{
     Body1, Caption1, ContentContainer, EmptyState, SkeletonItemSize, Title3,
@@ -249,13 +249,23 @@ fn DevicesTable(devices: Vec<DeviceView>, on_changed: Callback<()>) -> impl Into
                 }
             >
                 <div data-testid="signed-in-devices-table">
-                    {move || {
-                        let features = if narrow.get() { DataTableFeatures::LIST_VIEW } else { DataTableFeatures::empty() };
+                    {move || if narrow.get() {
+                        // Below md the table's list view shows fields as text only, with no
+                        // Sign out button, so phones get a card list instead.
+                        view! {
+                            <Card>
+                                <CardContent>
+                                    <Flex vertical=true gap=FlexGap::Medium>
+                                        {shown.get().into_iter().map(|d| view! { <DeviceListRow device=d action=action /> }).collect_view()}
+                                    </Flex>
+                                </CardContent>
+                            </Card>
+                        }.into_any()
+                    } else {
                         view! {
                             <DataTable
                                 data_source=DataTableSource::Client(rows)
                                 paging=PagingMode::None
-                                features=features
                                 toolbar_config=DataTableToolbarConfig {
                                     quick_search: false,
                                     filter_panel: false,
@@ -263,8 +273,6 @@ fn DevicesTable(devices: Vec<DeviceView>, on_changed: Callback<()>) -> impl Into
                                     pivot: false,
                                     export_menu: false,
                                 }
-                                list_view=ListViewConfig::new("device")
-                                    .with_secondary_fields(vec!["acts_as".into(), "last_seen".into(), "actions".into()])
                                 columns=columns()
                                 auto_row_height=true
                                 events=DataTableEvents {
@@ -272,12 +280,55 @@ fn DevicesTable(devices: Vec<DeviceView>, on_changed: Callback<()>) -> impl Into
                                     ..Default::default()
                                 }
                             />
-                        }
+                        }.into_any()
                     }}
                 </div>
             </Show>
         </Flex>
         <DeviceDialogs action=action on_done=on_changed prefix="signed-in-devices" />
+    }
+}
+
+/// One device on a phone: name (a link to its service user's page), app, who it acts as,
+/// when it was last seen, and Sign out.
+#[component]
+fn DeviceListRow(device: DeviceView, action: RwSignal<Option<DeviceAction>>) -> impl IntoView {
+    let href = format!(
+        "{}/{}#devices",
+        paths::SERVICE_USERS,
+        device.service_user_id
+    );
+    let mut facts = vec![format!("@{}", device.handle)];
+    facts.push(format!(
+        "Last seen {}",
+        device.last_seen.clone().unwrap_or_else(|| "not yet".into())
+    ));
+    if let Some(until) = &device.signed_in_until {
+        facts.push(format!("Signed in until {until}"));
+    }
+    let row_id = format!("signed-in-devices-row-{}", device.name);
+    let sign_out_id = format!("signed-in-devices-sign-out-{}", device.name);
+    let name = device.name.clone();
+    let client = device.client.clone();
+    view! {
+        <div data-testid=row_id>
+            <Flex justify=FlexJustify::SpaceBetween align=FlexAlign::Center gap=FlexGap::Small wrap=FlexWrap::Wrap>
+                <Flex vertical=true>
+                    <Link href=href>{name}</Link>
+                    <Caption1>{client}</Caption1>
+                    <Caption1>{facts.join(" · ")}</Caption1>
+                </Flex>
+                <div data-testid=sign_out_id>
+                    <Button
+                        appearance=ButtonAppearance::Subtle
+                        size=ButtonSize::Small
+                        on_click=Callback::new(move |_| action.set(Some(DeviceAction::SignOut(device.clone()))))
+                    >
+                        "Sign out"
+                    </Button>
+                </div>
+            </Flex>
+        </div>
     }
 }
 
