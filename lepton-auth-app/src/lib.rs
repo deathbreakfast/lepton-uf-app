@@ -165,6 +165,7 @@
 //! | `/auth/signin` | [`SigninPage`] |
 //! | `/auth/signup` | [`SignupPage`] |
 //! | `/auth/logout` | [`LogoutPage`] |
+//! | `/auth/device` | [`DeviceSigninPage`]: sign in a device, such as `uf login --device`, as one of the viewer's service users |
 //! | `/auth/oauth/callback` | [`OAuthCallbackPage`] |
 //! | `/auth/reset/request` | [`PasswordResetRequestPage`] |
 //! | `/auth/reset/confirm` | [`PasswordResetConfirmPage`] |
@@ -189,8 +190,8 @@ pub mod pages;
 pub mod routes;
 
 pub use pages::{
-    LogoutPage, OAuthCallbackPage, PasswordResetConfirmPage, PasswordResetRequestPage, SigninPage,
-    SignupPage,
+    DeviceSigninPage, LogoutPage, OAuthCallbackPage, PasswordResetConfirmPage,
+    PasswordResetRequestPage, SigninPage, SignupPage,
 };
 pub use routes::paths;
 pub use routes::LeptonAuthRoutes;

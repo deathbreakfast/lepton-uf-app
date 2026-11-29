@@ -23,16 +23,17 @@
 mod change_access;
 mod create;
 mod detail;
+pub(crate) mod devices;
 mod error;
 mod list_page;
 mod needs_authenticator;
 mod port;
 mod request_access;
 mod search;
-mod server;
-mod step_up;
-mod token;
-mod types;
+pub(crate) mod server;
+pub(crate) mod step_up;
+pub(crate) mod token;
+pub(crate) mod types;
 
 pub use create::CreateServiceUserPage;
 pub use detail::{
@@ -58,8 +59,7 @@ pub use search::{LegacyServiceUserSearchSource, ServiceUserSearchSource};
 pub use search::{ServiceUserSearchSourceId, SERVICE_USER_SEARCH_SOURCE_ID};
 pub use server::{
     check_service_user_handle, create_service_user_profile, get_service_user_row,
-    get_service_users_overview, grant_service_user_access, mint_service_user_token,
-    service_user_access_choices,
+    get_service_users_overview, grant_service_user_access, service_user_access_choices,
 };
 pub use token::{ServiceUserTokenPage, TokenForm, TokenReveal};
 pub use types::{

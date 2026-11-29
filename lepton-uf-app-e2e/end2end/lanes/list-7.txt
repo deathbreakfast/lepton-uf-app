@@ -7,3 +7,4 @@ service-users.spec.ts › pw-lepton-service-users › pw-lepton-service-users-su
 service-users.spec.ts › pw-su-detail › pw-su-detail-groups-happy
 service-users.spec.ts › pw-su-detail › pw-su-pause-forbidden-sad
 service-users.spec.ts › pw-su-delete-tokens › pw-su-delete-wrong-name-sad
+devices.spec.ts › pw-devices › pw-devices-settings-empty-happy

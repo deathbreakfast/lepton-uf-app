@@ -27,14 +27,16 @@ use uf_product::components::{
 use uf_product::primitives::*;
 
 use super::change_access::ChangeAccess;
+use super::devices::DevicesCard;
 use super::error::friendly_error;
 use super::list_page::ServiceUserBadge;
-use super::port::{ServiceUserGroupView, ServiceUserPermissionView, ServiceUserTokenView};
-use super::step_up::{spawn_with_fresh_code, spawn_with_step_up};
-use super::token::TokenReveal;
+use super::port::{ServiceUserGroupView, ServiceUserPermissionView};
+use super::step_up::{spawn_with_fresh_code_as, spawn_with_step_up};
+use super::token::{ServiceUserTokenRow, TokenKind, TokenKindBadge, TokenReveal};
 use super::types::MintedTokenView;
 use super::types::{ServiceUserRow, ServiceUserState};
 use crate::paths;
+use crate::tokens::{token_error, ScopeBadges};
 
 /// Rows show inside a scroll area this tall: about 20 rows on a desktop and 10 on a phone.
 const LIST_MAX_HEIGHT: &str = "max-height: min(800px, 50dvh);";
@@ -49,10 +51,13 @@ pub struct ServiceUserDetail {
     /// Permissions it holds through those groups, by name.
     pub permissions: Vec<ServiceUserPermissionView>,
     /// Tokens that still work, newest first.
-    pub tokens: Vec<ServiceUserTokenView>,
+    pub tokens: Vec<ServiceUserTokenRow>,
+    /// Most tokens it may hold at once, devices included.
+    pub token_limit: usize,
     /// Who owns it: "you", the owner's display name, or "another user".
     pub owner: String,
-    /// Day any of its tokens was last used, `YYYY-MM-DD`, or `None` when none ever was.
+    /// Day any of its tokens was last used, for example "Oct 27, 2026", or `None` when none
+    /// ever was.
     pub last_used_on: Option<String>,
     /// Keys of the access choices it holds today.
     pub held_access: Vec<String>,
@@ -74,7 +79,8 @@ pub async fn get_service_user_detail(
         let service_user = lepton_auth::service_users::get_service_user(&v, &id)
             .await
             .map_err(|e| ssr::service_user_err("detail", &e))?;
-        let (mut groups, mut permissions, mut tokens, held_access) =
+        let (tokens, last_used_on) = super::token::ssr::live_tokens(&v, &id).await?;
+        let (mut groups, mut permissions, held_access) =
             match crate::service_users::port::use_service_user_access_backend() {
                 Some(backend) => (
                     backend
@@ -86,10 +92,6 @@ pub async fn get_service_user_detail(
                         .await
                         .map_err(|e| ssr::access_err("detail", &e))?,
                     backend
-                        .list_tokens(&v, &id)
-                        .await
-                        .map_err(|e| ssr::access_err("detail", &e))?,
-                    backend
                         .current_access(&v, &id)
                         .await
                         .map_err(|e| ssr::access_err("detail", &e))?
@@ -97,22 +99,17 @@ pub async fn get_service_user_detail(
                         .map(str::to_string)
                         .collect::<Vec<_>>(),
                 ),
-                None => (Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+                None => (Vec::new(), Vec::new(), Vec::new()),
             };
         let owner = ssr::owner_label(&v, &service_user).await;
-        let last_used_on = tokens.iter().filter_map(|t| t.last_used_on.clone()).max();
         groups.sort_by(|a, b| a.name.cmp(&b.name));
         permissions.sort_by(|a, b| a.name.cmp(&b.name));
-        tokens.sort_by(|a, b| {
-            b.created_on
-                .cmp(&a.created_on)
-                .then_with(|| a.label.cmp(&b.label))
-        });
         Ok(ServiceUserDetail {
             service_user: ssr::row(&service_user),
             groups,
             permissions,
             tokens,
+            token_limit: lepton_auth::service_users::MAX_TOKENS_PER_SERVICE_USER,
             owner,
             last_used_on,
             held_access,
@@ -232,8 +229,8 @@ pub async fn delete_service_user(
 pub async fn revoke_service_user_token(
     /// Service user id.
     service_user_id: String,
-    /// Public id of the token to revoke.
-    public_id: String,
+    /// Id of the token to revoke.
+    token_id: String,
 ) -> Result<(), ServerFnError> {
     #[cfg(feature = "ssr")]
     {
@@ -241,86 +238,101 @@ pub async fn revoke_service_user_token(
 
         let (v, _) = ssr::session().await?;
         let id = ssr::parse_id(&service_user_id)?;
-        let backend = ssr::backend()?;
-        // Load first so a service user the viewer can't see fails as not found.
-        lepton_auth::service_users::get_service_user(&v, &id)
+        lepton_auth::service_users::revoke_service_user_token(&v, &id, &token_id)
             .await
             .map_err(|e| ssr::service_user_err("revoke", &e))?;
-        backend
-            .revoke_token(&v, &id, &public_id)
-            .await
-            .map_err(|e| ssr::access_err("revoke", &e))?;
         tracing::info!(
             target: "lepton_app.service_users",
             service_user_id = id.as_str(),
-            token_public_id = public_id.as_str(),
             "service user token revoked"
         );
         Ok(())
     }
     #[cfg(not(feature = "ssr"))]
     {
-        let _ = (service_user_id, public_id);
+        let _ = (service_user_id, token_id);
         Err(ServerFnError::new("server only"))
     }
 }
 
-/// Replace one of a service user's tokens with a new one that carries the same access.
-/// The old token stops working now, and the response is the only time the new secret is
-/// sent. Needs a fresh authenticator code, like minting.
+/// Replace one of a service user's hand-made tokens with a new one that carries the same
+/// label, APIs and lifetime. The old token stops working once the new one exists, and the
+/// response is the only time the new secret is sent. Needs a fresh authenticator code, like
+/// making a token. A device's token can't be rotated here; the device
+/// gets a new one when it's moved or signed in again.
 #[uf_product_macros::server(step_up = "fresh")]
 pub async fn rotate_service_user_token(
     /// Service user id.
     service_user_id: String,
-    /// Public id of the token to replace.
-    public_id: String,
+    /// Id of the token to replace.
+    token_id: String,
     /// Fresh authenticator code confirming the rotation.
     totp_code: String,
 ) -> Result<MintedTokenView, ServerFnError> {
     #[cfg(feature = "ssr")]
     {
-        use super::port::{resolve_choices, summarize};
         use super::server::ssr;
+        use crate::tokens::ssr::{row_id, scope_keys};
+        use lepton_auth::service_users::NewServiceUserToken;
+        use lepton_identity::generated::ServiceUserTokenKind;
+        use lepton_identity::tokens::TokenLifetime;
 
-        ssr::require_fresh_code(&totp_code).await?;
+        crate::tokens::ssr::confirm_code(&totp_code).await?;
         let (v, _) = ssr::session().await?;
         let id = ssr::parse_id(&service_user_id)?;
-        let backend = ssr::backend()?;
-        // Load first so a service user the viewer can't see fails as not found.
         let service_user = lepton_auth::service_users::get_service_user(&v, &id)
             .await
             .map_err(|e| ssr::service_user_err("rotate", &e))?;
-        let held: Vec<String> = backend
-            .current_access(&v, &id)
+        let rows = lepton_auth::service_users::list_service_user_tokens(&v, &id)
             .await
-            .map_err(|e| ssr::access_err("rotate", &e))?
-            .into_iter()
-            .map(str::to_string)
-            .collect();
-        let chosen =
-            resolve_choices(backend.choices(), &held).map_err(|e| ssr::access_err("rotate", &e))?;
-        let minted = backend
-            .rotate_token(&v, &id, &public_id)
+            .map_err(|e| ssr::service_user_err("rotate", &e))?;
+        let old = rows
+            .iter()
+            .find(|r| row_id(r.id()) == token_id && r.revoked_at().is_none())
+            .ok_or_else(|| ServerFnError::new("reason_class=not_found: token"))?;
+        if matches!(old.kind(), Some(ServiceUserTokenKind::Device)) {
+            return Err(ServerFnError::new(
+                "reason_class=forbidden: a device's token can't be rotated",
+            ));
+        }
+        let lifetime = if (*old.expires_at() - *old.created_at()).num_days() > 45 {
+            TokenLifetime::Days90
+        } else {
+            TokenLifetime::Days30
+        };
+        let scopes = lepton_identity::tokens::scopes_from_json(old.scopes());
+        let created = lepton_auth::service_users::create_service_user_token(
+            &v,
+            &id,
+            NewServiceUserToken {
+                label: old.label(),
+                scopes: &scopes,
+                lifetime,
+                kind: ServiceUserTokenKind::Manual,
+                device_id: None,
+            },
+        )
+        .await
+        .map_err(|e| ssr::service_user_err("rotate", &e))?;
+        lepton_auth::service_users::revoke_service_user_token(&v, &id, &token_id)
             .await
-            .map_err(|e| ssr::access_err("rotate", &e))?;
+            .map_err(|e| ssr::service_user_err("rotate", &e))?;
         tracing::info!(
             target: "lepton_app.service_users",
             service_user_id = id.as_str(),
-            old_token_public_id = public_id.as_str(),
-            token_public_id = minted.public_id.as_str(),
             "service user token rotated"
         );
-        Ok(MintedTokenView {
-            public_id: minted.public_id,
-            secret: minted.secret,
-            expires_on: minted.expires_at.format("%Y-%m-%d").to_string(),
-            can_do: summarize(&chosen),
-            setup: backend.client_setup(service_user.handle(), &chosen),
-        })
+        Ok(super::token::minted_view(
+            &service_user,
+            row_id(created.row.id()),
+            created.token,
+            scope_keys(created.row.scopes()),
+            created.row.expires_at(),
+        ))
     }
     #[cfg(not(feature = "ssr"))]
     {
-        let _ = (service_user_id, public_id, totp_code);
+        let _ = (service_user_id, token_id, totp_code);
         Err(ServerFnError::new("server only"))
     }
 }
@@ -394,11 +406,7 @@ fn delete_error(raw: &str) -> &'static str {
 
 /// Explain a Revoke failure.
 fn revoke_error(raw: &str) -> &'static str {
-    if raw.contains("reason_class=token_not_found") {
-        "That token is already gone. Reload to see the current list."
-    } else {
-        friendly_error(raw)
-    }
+    token_error(raw)
 }
 
 /// Explain a Pause or Resume failure. `pausing` says which one was tried.
@@ -462,15 +470,18 @@ fn Detail(
         groups,
         permissions,
         tokens,
+        token_limit,
         owner,
         last_used_on,
         held_access,
     } = detail;
     let id = service_user.id.clone();
     let handle = service_user.handle.clone();
+    let paused = service_user.state == ServiceUserState::Paused;
     view! {
         <Identity service_user=service_user owner=owner last_used_on=last_used_on on_changed=on_changed />
-        <TokensCard service_user_id=id.clone() handle=handle.clone() tokens=tokens revealed=revealed on_changed=on_changed />
+        <TokensCard service_user_id=id.clone() handle=handle.clone() tokens=tokens limit=token_limit paused=paused revealed=revealed on_changed=on_changed />
+        <DevicesCard service_user_id=id.clone() handle=handle.clone() on_changed=on_changed />
         <GroupsCard service_user_id=id handle=handle groups=groups held_access=held_access on_changed=on_changed />
         <PermissionsCard permissions=permissions />
     }
@@ -483,7 +494,6 @@ fn Identity(
     last_used_on: Option<String>,
     on_changed: Callback<()>,
 ) -> impl IntoView {
-    let navigate = use_navigate();
     let paused = service_user.state == ServiceUserState::Paused;
     let (badge_color, badge_text) = if paused {
         (BadgeColor::Warning, "Paused")
@@ -495,7 +505,6 @@ fn Identity(
         "@{} · Owned by {owner} · Created {} · {used}",
         service_user.handle, service_user.created_on
     );
-    let token_path = paths::service_users_token(&service_user.id);
     let handle = service_user.handle.clone();
     let id = service_user.id.clone();
     view! {
@@ -521,14 +530,6 @@ fn Identity(
                 <CardFooter>
                     <Flex gap=FlexGap::Small wrap=FlexWrap::Wrap>
                         <PauseResume id=id.clone() handle=handle.clone() paused=paused on_changed=on_changed />
-                        <Button
-                            appearance=ButtonAppearance::Subtle
-                            icon=icondata::AiKeyOutlined
-                            disabled=paused
-                            on_click=Callback::new(move |_| navigate(&token_path, Default::default()))
-                        >
-                            "New token"
-                        </Button>
                         <DeleteServiceUser id=id handle=handle />
                     </Flex>
                 </CardFooter>
@@ -819,12 +820,17 @@ fn DeleteServiceUser(id: String, handle: String) -> impl IntoView {
 fn TokensCard(
     service_user_id: String,
     handle: String,
-    tokens: Vec<ServiceUserTokenView>,
+    tokens: Vec<ServiceUserTokenRow>,
+    limit: usize,
+    paused: bool,
     revealed: RwSignal<Option<(String, MintedTokenView)>>,
     on_changed: Callback<()>,
 ) -> impl IntoView {
+    let navigate = use_navigate();
     let count = tokens.len();
     let error = RwSignal::new(None::<String>);
+    let token_path = paths::service_users_token(&service_user_id);
+    let description = format!("Tokens that still work; this site allows {limit}. Revoking one stops it straight away. Rotating one swaps it for a new token with the same access.");
     view! {
         {move || error.get().map(|e| view! {
             <div data-testid="service-user-detail-token-error">
@@ -834,10 +840,23 @@ fn TokensCard(
         <ListCard
             title="Tokens"
             count=count
-            description="Tokens that still work. Revoking one stops it straight away. Rotating one swaps it for a new token with the same access."
+            limit=limit
+            description=description
             empty="It has no tokens."
             test_id="service-user-detail-tokens"
         >
+            <ListCardAction slot>
+                <div data-testid="service-user-detail-new-token">
+                    <Button
+                        appearance=ButtonAppearance::Primary
+                        icon=icondata::AiPlusOutlined
+                        disabled=paused
+                        on_click=Callback::new(move |_| navigate(&token_path, Default::default()))
+                    >
+                        "New token"
+                    </Button>
+                </div>
+            </ListCardAction>
             {tokens.into_iter().map(|t| view! {
                 <TokenRow
                     service_user_id=service_user_id.clone()
@@ -852,12 +871,23 @@ fn TokensCard(
     }
 }
 
-/// One token with its Revoke button, confirm dialog, and toast.
+fn rotate_request(handle: &str) -> StepUpRequest {
+    StepUpRequest {
+        title: "Confirm it's you".to_string(),
+        description: Some(format!(
+            "Enter the code from your authenticator app to rotate a token for @{handle}."
+        )),
+        policy: StepUpPolicy::Totp,
+    }
+}
+
+/// One token with its kind and scope badges, Rotate and Revoke, their confirm dialogs, and
+/// a toast.
 #[component]
 fn TokenRow(
     service_user_id: String,
     handle: String,
-    token: ServiceUserTokenView,
+    token: ServiceUserTokenRow,
     error: RwSignal<Option<String>>,
     revealed: RwSignal<Option<(String, MintedTokenView)>>,
     on_changed: Callback<()>,
@@ -866,53 +896,54 @@ fn TokenRow(
     let rotate_open = RwSignal::new(false);
     let busy = RwSignal::new(false);
     let toaster = use_context::<ToasterInjection>();
-    let ServiceUserTokenView {
-        public_id,
+    let ServiceUserTokenRow {
+        id: token_id,
         label,
+        kind,
+        scopes,
         created_on,
         expires_on,
         last_used_on,
     } = token;
-    let dates = format!("{public_id} · Created {created_on} · Expires {expires_on}");
+    let is_device = matches!(kind, TokenKind::Device(_));
+    let dates = format!("Created {created_on} · Expires {expires_on}");
     let used = last_used_on.map_or_else(|| "Never used".to_string(), |d| format!("Last used {d}"));
     let title = format!("Revoke “{label}”?");
     let rotate_title = format!("Rotate “{label}”?");
     let done_text = format!("Token “{label}” revoked");
     let rotate = {
-        let (service_user_id, public_id) = (service_user_id.clone(), public_id.clone());
+        let (service_user_id, token_id) = (service_user_id.clone(), token_id.clone());
         move |_| {
             rotate_open.set(false);
             error.set(None);
-            let (id, public_id, handle) =
-                (service_user_id.clone(), public_id.clone(), handle.clone());
+            let (id, token_id, handle) =
+                (service_user_id.clone(), token_id.clone(), handle.clone());
             // Rotating needs a fresh authenticator code; the dialog collects it.
-            spawn_with_fresh_code(
+            spawn_with_fresh_code_as(
+                rotate_request(&handle),
                 error,
                 Callback::new(move |token: MintedTokenView| {
                     revealed.set(Some((handle.clone(), token)));
                     on_changed.run(());
                 }),
                 move |code| {
-                    let (id, public_id) = (id.clone(), public_id.clone());
-                    async move { rotate_service_user_token(id, public_id, code).await }
+                    let (id, token_id) = (id.clone(), token_id.clone());
+                    async move { rotate_service_user_token(id, token_id, code).await }
                 },
             );
         }
     };
 
     let confirm = {
-        let public_id = public_id.clone();
+        let token_id = token_id.clone();
         move |_| {
             open.set(false);
             error.set(None);
             busy.set(true);
-            let (id, public_id, done_text) = (
-                service_user_id.clone(),
-                public_id.clone(),
-                done_text.clone(),
-            );
+            let (id, token_id, done_text) =
+                (service_user_id.clone(), token_id.clone(), done_text.clone());
             spawn_local_scoped(async move {
-                let result = revoke_service_user_token(id, public_id).await;
+                let result = revoke_service_user_token(id, token_id).await;
                 busy.set(false);
                 match result {
                     Ok(()) => {
@@ -930,23 +961,29 @@ fn TokenRow(
     };
 
     view! {
-        <div data-testid="service-user-detail-token-row" data-token-id=public_id>
+        <div data-testid="service-user-detail-token-row" data-token-id=token_id>
             <Flex justify=FlexJustify::SpaceBetween align=FlexAlign::Center gap=FlexGap::Small wrap=FlexWrap::Wrap>
-                <Flex vertical=true>
+                <Flex vertical=true gap=FlexGap::Small>
                     <Body1Strong>{label}</Body1Strong>
+                    <Flex gap=FlexGap::Small wrap=FlexWrap::Wrap>
+                        <TokenKindBadge kind=kind />
+                        <ScopeBadges keys=scopes />
+                    </Flex>
                     <Caption2>{dates}</Caption2>
                     <Caption2>{used}</Caption2>
                 </Flex>
                 <Flex gap=FlexGap::Small>
-                    <div data-testid="service-user-detail-token-rotate">
-                        <Button
-                            appearance=ButtonAppearance::Secondary
-                            disabled=Signal::derive(move || busy.get())
-                            on_click=Callback::new(move |_| rotate_open.set(true))
-                        >
-                            "Rotate"
-                        </Button>
-                    </div>
+                    <Show when=move || !is_device>
+                        <div data-testid="service-user-detail-token-rotate">
+                            <Button
+                                appearance=ButtonAppearance::Secondary
+                                disabled=Signal::derive(move || busy.get())
+                                on_click=Callback::new(move |_| rotate_open.set(true))
+                            >
+                                "Rotate"
+                            </Button>
+                        </div>
+                    </Show>
                     <div data-testid="service-user-detail-token-revoke">
                         <Button
                             appearance=ButtonAppearance::Secondary
@@ -1017,16 +1054,27 @@ fn TokenRow(
 }
 
 /// A card whose rows scroll inside it, with the row count in its header.
+/// Header action for a [`ListCard`], such as "New token".
+#[slot]
+pub struct ListCardAction {
+    children: Children,
+}
+
 #[component]
-fn ListCard(
+pub fn ListCard(
     title: &'static str,
     count: usize,
-    description: &'static str,
+    #[prop(optional)] limit: Option<usize>,
+    #[prop(into)] description: String,
     empty: &'static str,
     test_id: &'static str,
+    #[prop(optional)] list_card_action: Option<ListCardAction>,
     children: Children,
 ) -> impl IntoView {
-    let heading = format!("{title} ({count})");
+    let heading = match limit {
+        Some(limit) => format!("{title} ({count} of {limit})"),
+        None => format!("{title} ({count})"),
+    };
     let scroll_id = format!("{test_id}-scroll");
     view! {
         <div data-testid=test_id>
@@ -1036,6 +1084,7 @@ fn ListCard(
                     <CardHeaderDescription slot>
                         <Caption2>{description}</Caption2>
                     </CardHeaderDescription>
+                    <CardHeaderAction slot>{list_card_action.map(|action| (action.children)())}</CardHeaderAction>
                 </CardHeader>
                 <CardContent>
                     {if count == 0 {
@@ -1293,7 +1342,7 @@ mod tests {
 
     #[test]
     fn revoke_error_explains_a_missing_token() {
-        assert!(revoke_error("reason_class=token_not_found").contains("already gone"));
+        assert!(revoke_error("reason_class=not_found").contains("already gone"));
         assert!(revoke_error("reason_class=forbidden").contains("can't change"));
         assert!(revoke_error("reason_class=not_configured").contains("aren't available"));
     }

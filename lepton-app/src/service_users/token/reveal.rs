@@ -10,9 +10,11 @@ use leptos_router::hooks::use_navigate;
 use uf_product::components::{Body1, Body1Strong, Subtitle2};
 use uf_product::primitives::*;
 
+use super::{TokenKind, TokenKindBadge};
 use crate::clipboard::copy_text_checked;
 use crate::paths;
 use crate::service_users::types::MintedTokenView;
+use crate::tokens::ScopeBadges;
 
 /// How long a copy button says "Copied".
 const COPIED_MS: u64 = 2000;
@@ -20,7 +22,7 @@ const COPIED_MS: u64 = 2000;
 /// A copy button that says "Copied" for a moment after a click, or shows a message when the
 /// browser refuses the copy.
 #[component]
-fn CopyButton(text: String, label: &'static str, test_id: &'static str) -> impl IntoView {
+pub fn CopyButton(text: String, label: &'static str, test_id: &'static str) -> impl IntoView {
     let copied = RwSignal::new(false);
     let failed = RwSignal::new(false);
     view! {
@@ -63,9 +65,10 @@ pub fn TokenReveal(handle: String, token: MintedTokenView) -> impl IntoView {
     let navigate = use_navigate();
     let secret = token.secret.expose().to_string();
     let summary = format!(
-        "@{handle} can {}. This token expires on {}.",
+        "It can call {} as @{handle}, and expires on {}.",
         token.can_do, token.expires_on
     );
+    let scopes = token.scopes.clone();
 
     // Put focus on the copy button so keyboard users land on the next action.
     #[cfg(feature = "hydrate")]
@@ -122,6 +125,10 @@ pub fn TokenReveal(handle: String, token: MintedTokenView) -> impl IntoView {
                         })}
                         {setup}
                         <div data-testid="service-user-token-summary"><Body1Strong>{summary}</Body1Strong></div>
+                        <Flex gap=FlexGap::Small wrap=FlexWrap::Wrap>
+                            <TokenKindBadge kind=TokenKind::Manual />
+                            <ScopeBadges keys=scopes />
+                        </Flex>
                     </Flex>
                 </CardContent>
                 <CardFooter>

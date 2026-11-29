@@ -42,6 +42,8 @@ pub fn UserLayout() -> impl IntoView {
                         <NavigationLink path=paths::ACCOUNT_SETTINGS value=paths::ACCOUNT_SETTINGS icon=icondata::AiSettingOutlined test_id="nav-user-account-settings">"Account Settings"</NavigationLink>
                         <NavigationLink path=paths::DELIVERY value=paths::DELIVERY icon=icondata::AiMailOutlined test_id="nav-user-delivery">"Sign-in and delivery"</NavigationLink>
                         <NavigationLink path=paths::SERVICE_USERS value=paths::SERVICE_USERS icon=icondata::AiApiOutlined test_id="nav-user-service-users">"Service users"</NavigationLink>
+                        <NavigationLink path=paths::TOKENS value=paths::TOKENS icon=icondata::AiLockOutlined test_id="nav-user-tokens">"Your tokens"</NavigationLink>
+                        <NavigationLink path=paths::DEVICES value=paths::DEVICES icon=icondata::AiAppstoreOutlined test_id="nav-user-devices">"Devices"</NavigationLink>
                     </NavigationBody>
                 </Navigation>
             </ShellLeftNav>

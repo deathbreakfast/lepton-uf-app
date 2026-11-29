@@ -5,6 +5,8 @@
 pub mod auth_route_host;
 /// Shared page chrome for the `/auth/*` routes.
 pub mod auth_shell;
+/// `/auth/device` page: sign in a device as one of the viewer's service users.
+pub mod device;
 /// `/auth/logout` page.
 pub mod logout;
 /// `/auth/oauth/callback` page.
@@ -20,6 +22,7 @@ pub mod signup;
 
 pub use auth_route_host::AuthRouteHost;
 pub use auth_shell::AuthPageShell;
+pub use device::DeviceSigninPage;
 pub use logout::LogoutPage;
 pub use oauth_callback::OAuthCallbackPage;
 pub use password_reset::{PasswordResetConfirmPage, PasswordResetRequestPage};

@@ -13,3 +13,4 @@ delivery_settings.spec.ts › pw-lepton-delivery-settings › pw-lepton-delivery
 delivery_settings.spec.ts › pw-lepton-delivery-settings › pw-lepton-delivery-settings-phone-dark
 service-users.spec.ts › pw-lepton-service-users › pw-lepton-service-users-access-not-grantable-sad
 service-users.spec.ts › pw-su-delete-tokens › pw-su-token-revoke-happy
+devices.spec.ts › pw-devices › pw-device-token-collect-happy

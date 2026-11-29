@@ -3,3 +3,6 @@ service-users.spec.ts › pw-lepton-service-users › pw-lepton-service-users-re
 service-users.spec.ts › pw-lepton-service-users › pw-lepton-service-users-dark-mode
 service-users.spec.ts › pw-lepton-service-users › pw-lepton-service-users-keyboard-create
 service-users.spec.ts › pw-su-detail › pw-su-detail-many-groups-scroll-happy
+devices.spec.ts › pw-devices › pw-device-rename-and-sign-out-happy
+devices.spec.ts › pw-devices › pw-device-cant-create-sad
+tokens.spec.ts › pw-tokens › pw-service-user-token-scopes-happy

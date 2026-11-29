@@ -9,12 +9,10 @@
 
 use leptos::prelude::*;
 
-use super::types::{
-    AccessChoiceView, HandleCheck, MintedTokenView, ServiceUserRow, ServiceUsersOverview, TokenTtl,
-};
+use super::types::{AccessChoiceView, HandleCheck, ServiceUserRow, ServiceUsersOverview};
 
 #[cfg(feature = "ssr")]
-pub(super) mod ssr {
+pub mod ssr {
     use std::sync::Arc;
 
     use lepton_auth::service_users::ServiceUserError;
@@ -366,93 +364,6 @@ pub async fn grant_service_user_access(
     #[cfg(not(feature = "ssr"))]
     {
         let _ = (service_user_id, keys);
-        Err(ServerFnError::new("server only"))
-    }
-}
-
-/// Mint a token for the service user. Step 3 of the create flow, and the "New token"
-/// button on the Service users page. The response is the only time the secret is sent.
-/// Needs a fresh authenticator code, and only hands out access the caller may grant.
-#[uf_product_macros::server(step_up = "fresh")]
-pub async fn mint_service_user_token(
-    /// Service user id.
-    service_user_id: String,
-    /// Where the token will be used, for example "Claude Code on laptop".
-    label: String,
-    /// How long it lasts.
-    ttl: TokenTtl,
-    /// Picked choice keys; their token grants go on the token.
-    keys: Vec<String>,
-    /// Fresh authenticator code confirming the mint.
-    totp_code: String,
-) -> Result<MintedTokenView, ServerFnError> {
-    #[cfg(feature = "ssr")]
-    {
-        use crate::service_users::port::{
-            resolve_choices, summarize, token_scopes, AccessKind, ServiceUserAccessError,
-        };
-
-        ssr::require_fresh_code(&totp_code).await?;
-        let (v, _) = ssr::session().await?;
-        let id = ssr::parse_id(&service_user_id)?;
-        let backend = ssr::backend()?;
-        let label = label.trim();
-        if label.is_empty() || label.chars().count() > 80 {
-            return Err(ssr::access_err(
-                "mint",
-                &ServiceUserAccessError::InvalidLabel,
-            ));
-        }
-        let chosen =
-            resolve_choices(backend.choices(), &keys).map_err(|e| ssr::access_err("mint", &e))?;
-        // A token can only carry access the caller may grant, the same rule step 2 uses.
-        for choice in &chosen {
-            if let AccessKind::GroupMembership { group_id, .. } = choice.kind {
-                let allowed = backend
-                    .can_grant_group(&v, group_id)
-                    .await
-                    .map_err(|e| ssr::access_err("mint", &e))?;
-                if !allowed {
-                    return Err(ssr::access_err(
-                        "mint",
-                        &ServiceUserAccessError::NotGrantable { choice: choice.key },
-                    ));
-                }
-            }
-        }
-        let scopes = token_scopes(&chosen);
-        if scopes.is_empty() {
-            return Err(ssr::access_err(
-                "mint",
-                &ServiceUserAccessError::NoAccessChosen,
-            ));
-        }
-        let service_user = lepton_auth::service_users::get_service_user(&v, &id)
-            .await
-            .map_err(|e| ssr::service_user_err("mint", &e))?;
-        let minted = backend
-            .mint_token(&v, &id, label, ttl, &scopes)
-            .await
-            .map_err(|e| ssr::access_err("mint", &e))?;
-        tracing::info!(
-            target: "lepton_app.service_users",
-            service_user_id = id.as_str(),
-            token_public_id = minted.public_id.as_str(),
-            ttl_days = ttl.days(),
-            scope_count = scopes.len(),
-            "service user token minted"
-        );
-        Ok(MintedTokenView {
-            public_id: minted.public_id,
-            secret: minted.secret,
-            expires_on: minted.expires_at.format("%Y-%m-%d").to_string(),
-            can_do: summarize(&chosen),
-            setup: backend.client_setup(service_user.handle(), &chosen),
-        })
-    }
-    #[cfg(not(feature = "ssr"))]
-    {
-        let _ = (service_user_id, label, ttl, keys, totp_code);
         Err(ServerFnError::new("server only"))
     }
 }
