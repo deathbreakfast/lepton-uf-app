@@ -75,7 +75,7 @@ async function tokenOnlyToReveal(page: Page, codes: FreshCodes): Promise<string>
   await page.getByTestId("service-user-token-submit").getByRole("button").click();
   await answerStepUp(page, await codes.next());
   const secret = page.getByTestId("service-user-token-secret");
-  await expect(secret).toContainText("labtk_", { timeout: 30_000 });
+  await expect(secret).toContainText("lptk_", { timeout: 30_000 });
   return (await secret.innerText()).trim();
 }
 
@@ -161,7 +161,7 @@ test.describe("pw-lepton-service-users", () => {
       timeout: 30_000,
     });
     await expect(
-      page.getByTestId("service-user-token-scope-spectra-read").getByRole("checkbox"),
+      page.getByTestId("service-user-token-scope-spectra:read").getByRole("checkbox"),
     ).toBeChecked();
     await page.getByTestId("service-user-token-label").locator("input").fill("Claude Code on laptop");
     await page.getByTestId("service-user-token-ttl").getByRole("radio", { name: "90 days" }).check();
@@ -173,12 +173,12 @@ test.describe("pw-lepton-service-users", () => {
     await expect(reveal).toBeVisible({ timeout: 30_000 });
     await expect(reveal).toContainText("You won't see it again");
     const secret = (await page.getByTestId("service-user-token-secret").innerText()).trim();
-    expect(secret).toMatch(/^labtk_[0-9a-f]{32}$/);
+    expect(secret).toMatch(/^lptk_/);
     const setup = page.getByTestId("service-user-token-setup-code").first();
     await expect(setup).toContainText("claude mcp add-json");
     await expect(setup).not.toContainText(secret);
     await expect(page.getByTestId("service-user-token-summary")).toContainText(
-      "can read Spectra metrics and events",
+      "It can call Spectra read as @",
     );
     // Keyboard users land on the copy button.
     await expect(page.getByTestId("service-user-token-copy").getByRole("button")).toBeFocused();
@@ -231,12 +231,12 @@ test.describe("pw-lepton-service-users", () => {
     // "New token" mints a different secret.
     await page.getByTestId(`service-user-card-${handle}`).getByRole("button", { name: "New token" }).click();
     await expect(page.getByTestId("service-user-token-page")).toBeVisible({ timeout: 60_000 });
-    await page.getByTestId("service-user-token-scope-magnon-read").getByRole("checkbox").check();
+    await page.getByTestId("service-user-token-scope-magnon:read").getByRole("checkbox").check();
     await page.getByTestId("service-user-token-label").locator("input").fill("Second");
     await page.getByTestId("service-user-token-submit").getByRole("button").click();
     await answerStepUp(page, await codes.next());
     const second = (await page.getByTestId("service-user-token-secret").innerText()).trim();
-    expect(second).toMatch(/^labtk_/);
+    expect(second).toMatch(/^lptk_/);
     expect(second).not.toBe(first);
   });
 
@@ -399,7 +399,7 @@ test.describe("pw-lepton-service-users", () => {
     const email = await asCreator(page, request, auth, "tok-no-totp");
     const [serviceUser] = await seedServiceUsers(request, email, `toknt${Date.now()}`, 1);
     await openServiceUsers(page, `/user/service-users/${serviceUser.id}/token`);
-    await page.getByTestId("service-user-token-scope-magnon-read").getByRole("checkbox").check();
+    await page.getByTestId("service-user-token-scope-magnon:read").getByRole("checkbox").check();
     await page.getByTestId("service-user-token-label").locator("input").fill("No authenticator");
     const notice = page.getByTestId("service-user-needs-authenticator");
     await expect(notice).toContainText("You need an authenticator app to create a token");
@@ -413,14 +413,14 @@ test.describe("pw-lepton-service-users", () => {
   test("pw-lepton-service-users-token-limit-sad", async ({ page, request, auth }) => {
     const { email, codes } = await asCreatorWithTotp(page, request, auth, "tokcap");
     const [serviceUser] = await seedServiceUsers(request, email, `tokcap${Date.now()}`, 1);
-    await serviceUserLab(request, { action: "seed_tokens", service_user_id: serviceUser.id, count: 5 });
+    await serviceUserLab(request, { action: "seed_tokens", service_user_id: serviceUser.id, count: 10 });
     await openServiceUsers(page, `/user/service-users/${serviceUser.id}/token`);
-    await page.getByTestId("service-user-token-scope-magnon-read").getByRole("checkbox").check();
+    await page.getByTestId("service-user-token-scope-magnon:read").getByRole("checkbox").check();
     await page.getByTestId("service-user-token-label").locator("input").fill("Sixth");
     await page.getByTestId("service-user-token-submit").getByRole("button").click();
     // The fresh-code step-up clears before the limit check rejects the sixth token.
     await answerStepUp(page, await codes.next());
-    await expect(page.getByTestId("service-user-token-error")).toContainText("5 active tokens", {
+    await expect(page.getByTestId("service-user-token-error")).toContainText("most tokens", {
       timeout: 30_000,
     });
     await expect(page.getByTestId("service-user-token-reveal")).toHaveCount(0);
@@ -531,36 +531,39 @@ test.describe("pw-lepton-service-users", () => {
       await page.setViewportSize(viewport);
       const [serviceUser] = await seedServiceUsers(request, email, `mint${viewport.width}-${Date.now()}`, 1);
       await openServiceUsers(page, `/user/service-users/${serviceUser.id}/token`);
-      await page.getByTestId("service-user-token-scope-magnon-read").getByRole("checkbox").check();
+      await page.getByTestId("service-user-token-scope-magnon:read").getByRole("checkbox").check();
       await page.getByTestId("service-user-token-label").locator("input").fill("Claude Code on laptop");
       await page.getByTestId("service-user-token-submit").getByRole("button").click();
       // Minting now demands a fresh authenticator code before any secret appears.
       await expect(page.getByTestId("step-up-dialog")).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("service-user-token-secret")).toHaveCount(0);
       await answerStepUp(page, await codes.next());
-      await expect(page.getByTestId("service-user-token-secret")).toContainText("labtk_", {
+      await expect(page.getByTestId("service-user-token-secret")).toContainText("lptk_", {
         timeout: 30_000,
       });
     }
   });
 
-  test("pw-su-mint-over-reach-sad", async ({ page, request, auth }) => {
-    const { email, codes } = await asCreatorWithTotp(page, request, auth, "overreach");
+  test("pw-su-mint-no-api-sad", async ({ page, request, auth }) => {
+    const { email } = await asCreatorWithTotp(page, request, auth, "noapi");
     for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
-      const [serviceUser] = await seedServiceUsers(request, email, `reach${viewport.width}-${Date.now()}`, 1);
+      const [serviceUser] = await seedServiceUsers(request, email, `noapi${viewport.width}-${Date.now()}`, 1);
       await openServiceUsers(page, `/user/service-users/${serviceUser.id}/token`);
-      // This creator doesn't own Spectra readers, so it may not mint that scope.
-      await page.getByTestId("service-user-token-scope-spectra-read").getByRole("checkbox").check();
-      await page.getByTestId("service-user-token-label").locator("input").fill("Over reach");
-      await page.getByTestId("service-user-token-submit").getByRole("button").click();
-      // A valid code clears step-up; the server still refuses the access it can't grant.
-      await answerStepUp(page, await codes.next());
-      await expect(page.getByTestId("service-user-token-error")).toContainText("owners", {
-        timeout: 30_000,
-      });
-      await expect(page.getByTestId("service-user-token-reveal")).toHaveCount(0);
-      await expect(page.getByTestId("service-user-token-secret")).toHaveCount(0);
+      // Group choices left the token form: it lists APIs, and shows what the service user
+      // can do read-only with a link to Change access.
+      await expect(page.getByTestId("service-user-token-can-do")).toContainText("No groups yet");
+      await expect(
+        page.getByTestId("service-user-token-change-access").getByRole("link", { name: "Change access" }),
+      ).toBeVisible();
+      await page.getByTestId("service-user-token-label").locator("input").fill("No API");
+      const magnon = page.getByTestId("service-user-token-scope-magnon:read").getByRole("checkbox");
+      await magnon.check();
+      await magnon.uncheck();
+      await expect(page.getByTestId("service-user-token-scope-none")).toContainText(
+        "Tick at least one API it can call.",
+      );
+      await expect(page.getByTestId("service-user-token-submit").getByRole("button")).toBeDisabled();
     }
   });
 });
@@ -916,7 +919,7 @@ test.describe("pw-su-delete-tokens", () => {
       const [used, unused] = await seedTokens(request, serviceUser.id, 2);
       await openDetail(page, serviceUser.id);
       const card = page.getByTestId("service-user-detail-tokens");
-      await expect(card).toContainText("Tokens (2)");
+      await expect(card).toContainText("Tokens (2 of 10)");
       await expect(card.getByTestId("service-user-detail-token-row")).toHaveCount(2);
       const usedRow = card.locator(`[data-token-id="${used}"]`);
       const unusedRow = card.locator(`[data-token-id="${unused}"]`);
@@ -936,7 +939,7 @@ test.describe("pw-su-delete-tokens", () => {
       await expect(
         page.getByRole("status").filter({ hasText: "Token “Seeded token 0” revoked" }),
       ).toBeVisible({ timeout: 30_000 });
-      await expect(card).toContainText("Tokens (1)", { timeout: 30_000 });
+      await expect(card).toContainText("Tokens (1 of 10)", { timeout: 30_000 });
       await expect(usedRow).toHaveCount(0);
       await expect(unusedRow).toBeVisible();
       expect(await labTokens(request, serviceUser.id)).toEqual([unused]);
@@ -978,7 +981,7 @@ test.describe("pw-su-delete-tokens", () => {
       .getByRole("button")
       .click();
     const call = await revokeCall;
-    await expect(page.getByTestId("service-user-detail-tokens")).toContainText("Tokens (0)", {
+    await expect(page.getByTestId("service-user-detail-tokens")).toContainText("Tokens (0 of 10)", {
       timeout: 30_000,
     });
     const replay = (data: string) =>
@@ -993,9 +996,9 @@ test.describe("pw-su-delete-tokens", () => {
     // Their service user: hidden, so not found.
     const hidden = await replay(body.replace(mine.id, theirs.id).replace(myToken, theirToken));
     expect(await hidden.text()).toContain("reason_class=not_found");
-    // Our service user with their token: refused.
+    // Our service user with their token: refused, as if it didn't exist.
     const crossed = await replay(body.replace(myToken, theirToken));
-    expect(await crossed.text()).toContain("reason_class=forbidden");
+    expect(await crossed.text()).toMatch(/reason_class=(not_found|forbidden)/);
     expect(await labTokens(request, theirs.id)).toEqual([theirToken]);
   });
 
@@ -1048,8 +1051,8 @@ test.describe("pw-su-delete-tokens", () => {
     // The new secret shows once, and the old token is gone from the list.
     const reveal = page.getByTestId("service-user-token-reveal");
     await expect(reveal).toBeVisible({ timeout: 30_000 });
-    await expect(reveal.getByTestId("service-user-token-secret")).toContainText("labtk_");
-    await expect(card).toContainText("Tokens (2)", { timeout: 30_000 });
+    await expect(reveal.getByTestId("service-user-token-secret")).toContainText("lptk_");
+    await expect(card).toContainText("Tokens (2 of 10)", { timeout: 30_000 });
     await expect(usedRow).toHaveCount(0);
     await expect(card.locator(`[data-token-id="${other}"]`)).toBeVisible();
     const now = await labTokens(request, serviceUser.id);

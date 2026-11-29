@@ -121,7 +121,11 @@ pub mod ssr {
                 })
                 .unwrap_or_default();
         let now = chrono::Utc::now();
-        let last_used = rows.iter().filter_map(|r| r.last_used_at()).max().map(display_day);
+        let last_used = rows
+            .iter()
+            .filter_map(|r| r.last_used_at())
+            .max()
+            .map(display_day);
         let mut live: Vec<_> = rows
             .iter()
             .filter(|r| r.revoked_at().is_none() && *r.expires_at() > now)

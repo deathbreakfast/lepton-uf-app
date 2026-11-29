@@ -27,9 +27,9 @@ use uf_product::components::{
 use uf_product::primitives::*;
 
 use super::change_access::ChangeAccess;
+use super::devices::DevicesCard;
 use super::error::friendly_error;
 use super::list_page::ServiceUserBadge;
-use super::devices::DevicesCard;
 use super::port::{ServiceUserGroupView, ServiceUserPermissionView};
 use super::step_up::{spawn_with_fresh_code_as, spawn_with_step_up};
 use super::token::{ServiceUserTokenRow, TokenKind, TokenKindBadge, TokenReveal};
@@ -940,11 +940,8 @@ fn TokenRow(
             open.set(false);
             error.set(None);
             busy.set(true);
-            let (id, token_id, done_text) = (
-                service_user_id.clone(),
-                token_id.clone(),
-                done_text.clone(),
-            );
+            let (id, token_id, done_text) =
+                (service_user_id.clone(), token_id.clone(), done_text.clone());
             spawn_local_scoped(async move {
                 let result = revoke_service_user_token(id, token_id).await;
                 busy.set(false);

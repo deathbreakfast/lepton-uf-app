@@ -7,3 +7,4 @@ service-users.spec.ts › pw-su-delete-tokens › pw-su-token-revoke-forbidden-s
 shell_menu.spec.ts › pw-shell-menu › pw-shell-anon-signin-opens-dialog-happy
 shell_menu.spec.ts › pw-shell-menu › pw-shell-signed-in-nav-profile-happy
 shell_menu.spec.ts › pw-shell-menu › pw-shell-signed-out-profile-gated-sad
+tokens.spec.ts › pw-tokens › pw-tokens-create-and-revoke-happy

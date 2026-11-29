@@ -25,8 +25,8 @@ fn AuthRoutesLayout() -> impl IntoView {
 #[component(transparent)]
 pub fn LeptonAuthRoutes() -> impl leptos_router::MatchNestedRoutes + Clone {
     use crate::pages::{
-        DeviceSigninPage, LogoutPage, OAuthCallbackPage, PasswordResetConfirmPage, PasswordResetRequestPage,
-        SigninPage, SignupPage,
+        DeviceSigninPage, LogoutPage, OAuthCallbackPage, PasswordResetConfirmPage,
+        PasswordResetRequestPage, SigninPage, SignupPage,
     };
     use leptos_router::path;
 

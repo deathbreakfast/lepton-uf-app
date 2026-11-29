@@ -123,7 +123,10 @@ mod ssr {
         lepton_auth::user_valence(&ctx)
     }
 
-    pub fn err(op: &'static str, e: &lepton_auth::device_signin::DeviceSigninError) -> ServerFnError {
+    pub fn err(
+        op: &'static str,
+        e: &lepton_auth::device_signin::DeviceSigninError,
+    ) -> ServerFnError {
         if matches!(e, lepton_auth::device_signin::DeviceSigninError::Store) {
             tracing::warn!(target: "lepton_auth_app.device", op, reason_class = e.reason_class(), "device sign-in server fn failed");
         }
@@ -169,7 +172,10 @@ pub async fn lookup_device_request(
         Ok(DeviceRequestView {
             device: format!("{} on {}", request.client, request.device_name),
             device_name: request.device_name.clone(),
-            asked_from: ssr::asked_from(request.user_agent.as_deref(), request.asked_from.as_deref()),
+            asked_from: ssr::asked_from(
+                request.user_agent.as_deref(),
+                request.asked_from.as_deref(),
+            ),
             requested_scopes: request
                 .requested_scopes
                 .iter()
@@ -275,7 +281,10 @@ pub async fn approve_device(
         } = approval;
         let parsed: Vec<ApiScope> = scopes
             .iter()
-            .map(|k| ApiScope::parse(k).map_err(|_| ServerFnError::new("reason_class=scopes: unknown scope")))
+            .map(|k| {
+                ApiScope::parse(k)
+                    .map_err(|_| ServerFnError::new("reason_class=scopes: unknown scope"))
+            })
             .collect::<Result<_, _>>()?;
         let lifetime = match days {
             90 => TokenLifetime::Days90,
@@ -597,7 +606,11 @@ const NEW: &str = "new";
 
 #[component]
 fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView {
-    let usable: Vec<&DeviceActsAs> = request.choices.iter().filter(|c| c.unavailable.is_none()).collect();
+    let usable: Vec<&DeviceActsAs> = request
+        .choices
+        .iter()
+        .filter(|c| c.unavailable.is_none())
+        .collect();
     let first_pick = usable
         .first()
         .map(|c| c.id.clone())
@@ -612,7 +625,12 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
     let ticks: Vec<(DeviceScopeOption, RwSignal<bool>)> = request
         .scopes
         .iter()
-        .map(|s| (s.clone(), RwSignal::new(request.requested_scopes.contains(&s.key))))
+        .map(|s| {
+            (
+                s.clone(),
+                RwSignal::new(request.requested_scopes.contains(&s.key)),
+            )
+        })
         .collect();
     let ticks = StoredValue::new(ticks);
     let ticked = move || {
@@ -624,6 +642,15 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
         })
     };
     let none_ticked = Signal::derive(move || ticked().is_empty());
+    // The error waits until someone unticks a box, so an untouched form isn't scolded.
+    let touched = RwSignal::new(false);
+    Effect::new(move |seen: Option<()>| {
+        let _ = ticked();
+        if seen.is_some() {
+            touched.set(true);
+        }
+    });
+    let show_none = Signal::derive(move || touched.get() && none_ticked.get());
 
     // Check the handle as it's typed, the same way the create flow does.
     Effect::new(move |_| {
@@ -649,7 +676,9 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
         .and_then(|k| k.split(':').next())
         .map(|api| {
             let mut c = api.chars();
-            c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect::<String>())
+            c.next().map_or_else(String::new, |f| {
+                f.to_uppercase().chain(c).collect::<String>()
+            })
         });
     let scope_hint = requested_api.map_or_else(
         || "Tick only what the device needs.".to_string(),
@@ -665,7 +694,8 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
             && picked.with(Option::is_some)
             && !none_ticked.get()
             && (picked.with(|p| p.as_deref() != Some(NEW))
-                || (!new_name.with(|n| n.trim().is_empty()) && !new_handle.with(|h| h.trim().is_empty())))
+                || (!new_name.with(|n| n.trim().is_empty())
+                    && !new_handle.with(|h| h.trim().is_empty())))
     });
 
     let choice_handles: Vec<(String, String)> = request
@@ -685,7 +715,9 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
                 busy.set(false);
                 match result {
                     Ok(()) => stage.set(Stage::Denied),
-                    Err(e) if reason_class(&e.to_string()) == "not_found" => stage.set(Stage::Expired),
+                    Err(e) if reason_class(&e.to_string()) == "not_found" => {
+                        stage.set(Stage::Expired)
+                    }
                     Err(e) => error.set(Some(e.to_string())),
                 }
             });
@@ -694,7 +726,9 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
     let allow = {
         let device = device.clone();
         move |_| {
-            let Some(pick) = picked.get_untracked() else { return };
+            let Some(pick) = picked.get_untracked() else {
+                return;
+            };
             error.set(None);
             busy.set(true);
             let act_as = (pick != NEW).then(|| pick.clone());
@@ -714,7 +748,11 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
                     .map(|(s, _)| s.key.clone())
                     .collect::<Vec<_>>()
             });
-            let days = if ttl.get_untracked().as_deref() == Some("30") { 30 } else { 90 };
+            let days = if ttl.get_untracked().as_deref() == Some("30") {
+                30
+            } else {
+                90
+            };
             let (name, handle) = (new_name.get_untracked(), new_handle.get_untracked());
             let step_up = lepton_auth_ui::StepUpRequest {
                 title: "Confirm it's you".to_string(),
@@ -872,7 +910,7 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
                             <Flex vertical=true gap=FlexGap::Small>
                                 {scope_rows}
                                 <Caption2>{scope_hint.clone()}</Caption2>
-                                <Show when=move || none_ticked.get()>
+                                <Show when=move || show_none.get()>
                                     <div data-testid="device-scope-none" role="alert">
                                         <MessageBar intent=MessageBarIntent::Error>"Tick at least one API it can call."</MessageBar>
                                     </div>
@@ -958,13 +996,20 @@ fn Fact(label: &'static str, test_id: &'static str, children: Children) -> impl 
 }
 
 #[component]
-fn Approved(device: String, approved: DeviceApproved, scopes: Vec<String>, days: u32) -> impl IntoView {
+fn Approved(
+    device: String,
+    approved: DeviceApproved,
+    scopes: Vec<String>,
+    days: u32,
+) -> impl IntoView {
     let apis = {
         let mut names: Vec<String> = Vec::new();
         for key in &scopes {
             let api = key.split(':').next().unwrap_or(key);
             let mut c = api.chars();
-            let name: String = c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect());
+            let name: String = c
+                .next()
+                .map_or_else(String::new, |f| f.to_uppercase().chain(c).collect());
             if !names.contains(&name) {
                 names.push(name);
             }
@@ -1022,7 +1067,9 @@ fn run_with_fresh_code<F, Fut>(
                     }
                     Err(e) => {
                         let message = e.to_string();
-                        if message.contains("STEP_UP:") && !message.contains("totp_enrollment_required") {
+                        if message.contains("STEP_UP:")
+                            && !message.contains("totp_enrollment_required")
+                        {
                             ctrl.report_error(message);
                         } else {
                             ctrl.complete_success();
@@ -1052,7 +1099,10 @@ mod tests {
 
     #[test]
     fn radio_labels_and_reasons_read_like_the_mock() {
-        assert_eq!(radio_label(&choice("ci-deploy", 2, None)), "@ci-deploy · Name (2 of 5 tokens)");
+        assert_eq!(
+            radio_label(&choice("ci-deploy", 2, None)),
+            "@ci-deploy · Name (2 of 5 tokens)"
+        );
         assert_eq!(
             radio_label(&choice("release-notes", 0, Some("paused"))),
             "@release-notes · Name (can't use now)"
@@ -1074,7 +1124,9 @@ mod tests {
         assert!(lookup_error("reason_class=locked").contains("Too many"));
         assert!(approve_error("reason_class=quota: limit 10").contains("all the tokens"));
         assert!(approve_error("reason_class=paused").contains("paused"));
-        assert!(approve_error("STEP_UP:totp_enrollment_required").contains("Set up an authenticator"));
+        assert!(
+            approve_error("STEP_UP:totp_enrollment_required").contains("Set up an authenticator")
+        );
         assert!(approve_error("db at /var/x").starts_with("Something went wrong"));
     }
 

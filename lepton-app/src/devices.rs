@@ -17,7 +17,9 @@ use orbital_datatable::{
     DataTable, DataTableColumnDef, DataTableEvents, DataTableFeatures, DataTableRowModel,
     DataTableSource, DataTableToolbarConfig, ListViewConfig, PagingMode,
 };
-use uf_product::components::{Body1, Caption1, ContentContainer, EmptyState, SkeletonItemSize, Title3};
+use uf_product::components::{
+    Body1, Caption1, ContentContainer, EmptyState, SkeletonItemSize, Title3,
+};
 use uf_product::primitives::*;
 
 use crate::paths;
@@ -144,7 +146,10 @@ fn record(d: &DeviceView) -> DataTableRowModel {
                 "last_seen".to_string(),
                 text(d.last_seen.clone().unwrap_or_else(|| "Not yet".into())),
             ),
-            ("until".to_string(), text(d.signed_in_until.clone().unwrap_or_default())),
+            (
+                "until".to_string(),
+                text(d.signed_in_until.clone().unwrap_or_default()),
+            ),
             ("actions".to_string(), text(String::new())),
         ]),
     ))
@@ -158,7 +163,12 @@ fn DevicesTable(devices: Vec<DeviceView>, on_changed: Callback<()>) -> impl Into
     let query = RwSignal::new(String::new());
     let shown = Memo::new(move |_| {
         let q = query.get();
-        all.with_value(|list| list.iter().filter(|d| matches(d, &q)).cloned().collect::<Vec<_>>())
+        all.with_value(|list| {
+            list.iter()
+                .filter(|d| matches(d, &q))
+                .cloned()
+                .collect::<Vec<_>>()
+        })
     });
     let rows = RwSignal::new(Vec::new());
     Effect::new(move |_| rows.set(shown.get().iter().map(record).collect()));
@@ -167,7 +177,9 @@ fn DevicesTable(devices: Vec<DeviceView>, on_changed: Callback<()>) -> impl Into
 
     let columns = move || {
         let device_view = Arc::new(move |r: DataRecord| {
-            let Some(d) = find(&r.id) else { return ().into_any() };
+            let Some(d) = find(&r.id) else {
+                return ().into_any();
+            };
             let test_id = format!("signed-in-devices-row-{}", d.name);
             view! {
                 <div data-testid=test_id>
@@ -180,7 +192,9 @@ fn DevicesTable(devices: Vec<DeviceView>, on_changed: Callback<()>) -> impl Into
             .into_any()
         });
         let actions_view = Arc::new(move |r: DataRecord| {
-            let Some(d) = find(&r.id) else { return ().into_any() };
+            let Some(d) = find(&r.id) else {
+                return ().into_any();
+            };
             let test_id = format!("signed-in-devices-sign-out-{}", d.name);
             view! {
                 <div data-testid=test_id on:click=|ev| ev.stop_propagation()>
@@ -308,7 +322,11 @@ mod tests {
     #[test]
     fn search_looks_at_name_app_and_handle() {
         let laptop = device("mei-laptop", "uf CLI 0.4 · Linux", "mei-laptop");
-        let kitchen = device("Kitchen dashboard", "FamBam dashboard 1.2", "home-dashboard");
+        let kitchen = device(
+            "Kitchen dashboard",
+            "FamBam dashboard 1.2",
+            "home-dashboard",
+        );
         assert!(matches(&laptop, "cli"));
         assert!(!matches(&kitchen, "cli"));
         assert!(matches(&kitchen, "@home"));

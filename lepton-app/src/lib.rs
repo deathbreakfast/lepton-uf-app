@@ -394,8 +394,8 @@ pub use profile::{
     MAX_DISPLAY_NAME_CHARS,
 };
 pub use tokens::{
-    api_scopes, create_personal_token, list_personal_tokens, revoke_personal_token,
-    YourTokensPage, YourTokensRoute,
+    api_scopes, create_personal_token, list_personal_tokens, revoke_personal_token, YourTokensPage,
+    YourTokensRoute,
 };
 pub use totp_section::TotpSettingsSection;
 

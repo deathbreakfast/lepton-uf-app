@@ -620,7 +620,8 @@ pub enum ServiceUserLabRequest {
         #[serde(default)]
         suspend: bool,
     },
-    /// Give the service user `count` more Lepton tokens, made by hand, as its owner.
+    /// Give the service user `count` more Lepton tokens, made by hand, as its owner. The
+    /// first one is marked used.
     SeedTokens {
         service_user_id: String,
         count: usize,
@@ -725,26 +726,36 @@ pub async fn service_user_lab(
             let v = as_owner(&system, &service_user_id, &as_user)
                 .await
                 .map_err(fail)?;
-            let id = ServiceUserId::parse(&service_user_id)
-                .map_err(|e| fail(anyhow::anyhow!("{e}")))?;
+            let id =
+                ServiceUserId::parse(&service_user_id).map_err(|e| fail(anyhow::anyhow!("{e}")))?;
             let scopes = [lepton_identity::tokens::ApiScope::parse("magnon:read")
                 .map_err(|e| fail(anyhow::anyhow!("{e}")))?];
             let mut ids = Vec::new();
             for i in 0..count {
                 let label = format!("Seeded token {i}");
-                let created = lepton_auth::service_users::create_service_user_token_without_step_up(
-                    &v,
-                    &id,
-                    lepton_auth::service_users::NewServiceUserToken {
-                        label: &label,
-                        scopes: &scopes,
-                        lifetime: lepton_identity::tokens::TokenLifetime::Days30,
-                        kind: lepton_identity::generated::ServiceUserTokenKind::Manual,
-                        device_id: None,
-                    },
-                )
-                .await
-                .map_err(|e| fail(e.into()))?;
+                let created =
+                    lepton_auth::service_users::create_service_user_token_without_step_up(
+                        &v,
+                        &id,
+                        lepton_auth::service_users::NewServiceUserToken {
+                            label: &label,
+                            scopes: &scopes,
+                            lifetime: lepton_identity::tokens::TokenLifetime::Days30,
+                            kind: lepton_identity::generated::ServiceUserTokenKind::Manual,
+                            device_id: None,
+                        },
+                    )
+                    .await
+                    .map_err(|e| fail(e.into()))?;
+                // The first one has been used, so pages can show "Last used".
+                if i == 0 {
+                    if let Some(verified) =
+                        lepton_identity::tokens::verify_bearer_token(&created.token, &system).await
+                    {
+                        let caller = system.with_actor(verified.principal.actor());
+                        let _ = lepton_identity::tokens::record_token_use(&verified, &caller).await;
+                    }
+                }
                 ids.push(bare_id(created.row.id()));
             }
             serde_json::json!({ "ok": true, "tokens": ids })
@@ -753,8 +764,8 @@ pub async fn service_user_lab(
             let v = as_owner(&system, &service_user_id, &as_user)
                 .await
                 .map_err(fail)?;
-            let id = ServiceUserId::parse(&service_user_id)
-                .map_err(|e| fail(anyhow::anyhow!("{e}")))?;
+            let id =
+                ServiceUserId::parse(&service_user_id).map_err(|e| fail(anyhow::anyhow!("{e}")))?;
             let now = chrono::Utc::now();
             let ids: Vec<String> = lepton_auth::service_users::list_service_user_tokens(&v, &id)
                 .await

@@ -10,9 +10,9 @@ use leptos_router::hooks::use_navigate;
 use uf_product::components::{Body1, Body1Strong, Subtitle2};
 use uf_product::primitives::*;
 
+use super::{TokenKind, TokenKindBadge};
 use crate::clipboard::copy_text_checked;
 use crate::paths;
-use super::{TokenKind, TokenKindBadge};
 use crate::service_users::types::MintedTokenView;
 use crate::tokens::ScopeBadges;
 

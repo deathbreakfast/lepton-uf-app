@@ -9,9 +9,7 @@
 
 use leptos::prelude::*;
 
-use super::types::{
-    AccessChoiceView, HandleCheck, ServiceUserRow, ServiceUsersOverview,
-};
+use super::types::{AccessChoiceView, HandleCheck, ServiceUserRow, ServiceUsersOverview};
 
 #[cfg(feature = "ssr")]
 pub mod ssr {

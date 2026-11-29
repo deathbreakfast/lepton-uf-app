@@ -341,7 +341,18 @@ pub fn ScopeFields(
     test_prefix: &'static str,
 ) -> impl IntoView {
     let ticks: Vec<RwSignal<bool>> = options.iter().map(|(_, on)| *on).collect();
-    let none_ticked = Signal::derive(move || !ticks.iter().any(|t| t.get()));
+    // The error waits until someone changes a box, so an untouched form isn't scolded.
+    let touched = RwSignal::new(false);
+    let watched = ticks.clone();
+    Effect::new(move |seen: Option<()>| {
+        for t in &watched {
+            t.track();
+        }
+        if seen.is_some() {
+            touched.set(true);
+        }
+    });
+    let none_ticked = Signal::derive(move || touched.get() && !ticks.iter().any(|t| t.get()));
     let rows = options
         .into_iter()
         .map(|(scope, on)| {
@@ -566,13 +577,17 @@ fn NewTokenForm(scopes: Vec<ScopeOption>, on_created: Callback<CreatedTokenView>
     let picked = scope_signals(scopes, &[]);
     let stored = StoredValue::new(picked.clone());
     let can_submit = Signal::derive(move || {
-        !label.with(|l| l.trim().is_empty())
-            && stored.with_value(|p| !ticked(p).is_empty())
+        !label.with(|l| l.trim().is_empty()) && stored.with_value(|p| !ticked(p).is_empty())
     });
     let submit = move |_| {
         error.set(None);
         let l = label.get_untracked();
-        let keys = stored.with_value(|p| p.iter().filter(|(_, on)| on.get_untracked()).map(|(o, _)| o.key.clone()).collect::<Vec<_>>());
+        let keys = stored.with_value(|p| {
+            p.iter()
+                .filter(|(_, on)| on.get_untracked())
+                .map(|(o, _)| o.key.clone())
+                .collect::<Vec<_>>()
+        });
         let days = lifetime_days(ttl.get_untracked().as_deref());
         // The step-up dialog collects a fresh code; on success the reveal replaces the form.
         spawn_with_fresh_code_as(create_request(), error, on_created, move |code| {
@@ -861,7 +876,11 @@ mod tests {
         assert_eq!(scope_sentence(&[]), "");
         assert_eq!(scope_sentence(&["magnon:read".into()]), "Magnon read");
         assert_eq!(
-            scope_sentence(&["magnon:read".into(), "magnon:write".into(), "files:read".into()]),
+            scope_sentence(&[
+                "magnon:read".into(),
+                "magnon:write".into(),
+                "files:read".into()
+            ]),
             "Magnon read, Magnon change and Files read"
         );
     }
@@ -876,7 +895,10 @@ mod tests {
             ("reason_class=not_found", "already gone"),
             ("reason_class=step_up: step_up_required", "authenticator"),
             ("STEP_UP:step_up_required: window", "authenticator"),
-            ("STEP_UP:totp_enrollment_required", "Set up an authenticator"),
+            (
+                "STEP_UP:totp_enrollment_required",
+                "Set up an authenticator",
+            ),
             ("reason_class=paused", "paused"),
         ];
         for (raw, expected) in cases {

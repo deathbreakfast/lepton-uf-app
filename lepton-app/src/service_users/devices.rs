@@ -173,7 +173,10 @@ pub mod ssr {
             handle: handles.get(&service_user_id).cloned().unwrap_or_default(),
             service_user_id,
             signed_in_on: display_day(d.signed_in_at()),
-            last_seen: listing.last_seen_at.as_ref().map(|at| last_seen_text(at, now)),
+            last_seen: listing
+                .last_seen_at
+                .as_ref()
+                .map(|at| last_seen_text(at, now)),
             signed_in_until: d.signed_in_until().map(display_day),
             asked_from: d.asked_from().cloned(),
         }
@@ -226,7 +229,11 @@ pub mod ssr {
                     if groups.is_empty() {
                         "No groups yet".to_string()
                     } else {
-                        groups.iter().map(|g| g.name.clone()).collect::<Vec<_>>().join(", ")
+                        groups
+                            .iter()
+                            .map(|g| g.name.clone())
+                            .collect::<Vec<_>>()
+                            .join(", ")
                     }
                 }
                 None => "No groups yet".to_string(),
@@ -268,8 +275,8 @@ pub async fn list_service_user_devices(
         let service_user = lepton_auth::service_users::get_service_user(&v, &id)
             .await
             .map_err(|e| su::service_user_err("devices", &e))?;
-        let handles = std::iter::once((ssr::su_id(&service_user), service_user.handle().clone()))
-            .collect();
+        let handles =
+            std::iter::once((ssr::su_id(&service_user), service_user.handle().clone())).collect();
         let mut list = lepton_auth::device_signin::list_service_user_devices(&v, &id)
             .await
             .map_err(|e| ssr::device_err("devices", &e))?;
@@ -535,12 +542,15 @@ pub fn DeviceDialogs(
             _ => None,
         })
     });
-    let choices = Resource::new(move || move_from.get(), |from| async move {
-        match from {
-            Some(from) => move_choices(from).await.map(Some),
-            None => Ok(None),
-        }
-    });
+    let choices = Resource::new(
+        move || move_from.get(),
+        |from| async move {
+            match from {
+                Some(from) => move_choices(from).await.map(Some),
+                None => Ok(None),
+            }
+        },
+    );
     let close = move |_| action.set(None);
     let finish = move || {
         busy.set(false);
@@ -549,7 +559,9 @@ pub fn DeviceDialogs(
     };
 
     let save = move |_| {
-        let Some(d) = current.get_untracked() else { return };
+        let Some(d) = current.get_untracked() else {
+            return;
+        };
         busy.set(true);
         error.set(None);
         let n = name.get_untracked();
@@ -564,8 +576,12 @@ pub fn DeviceDialogs(
         });
     };
     let do_move = move |_| {
-        let Some(d) = current.get_untracked() else { return };
-        let Some(to) = picked.get_untracked() else { return };
+        let Some(d) = current.get_untracked() else {
+            return;
+        };
+        let Some(to) = picked.get_untracked() else {
+            return;
+        };
         error.set(None);
         let device_id = d.id.clone();
         spawn_with_fresh_code_as(
@@ -579,7 +595,9 @@ pub fn DeviceDialogs(
         );
     };
     let sign_out = move |_| {
-        let Some(d) = current.get_untracked() else { return };
+        let Some(d) = current.get_untracked() else {
+            return;
+        };
         busy.set(true);
         error.set(None);
         spawn_local_scoped(async move {
@@ -593,10 +611,12 @@ pub fn DeviceDialogs(
         });
     };
     let error_bar = move || {
-        error.get().map(|e| view! {
-            <div data-testid=format!("{prefix}-dialog-error")>
-                <MessageBar intent=MessageBarIntent::Error>{device_error(&e)}</MessageBar>
-            </div>
+        error.get().map(|e| {
+            view! {
+                <div data-testid=format!("{prefix}-dialog-error")>
+                    <MessageBar intent=MessageBarIntent::Error>{device_error(&e)}</MessageBar>
+                </div>
+            }
         })
     };
     let device_name = move || current.get().map(|d| d.name).unwrap_or_default();
@@ -784,7 +804,7 @@ pub fn DevicesCard(
                     devices.refetch();
                     on_changed.run(());
                 })
-                prefix="device"
+                prefix="device-dialog"
             />
         </div>
     }
@@ -877,7 +897,10 @@ mod tests {
 
     #[test]
     fn client_line_adds_the_platform() {
-        assert_eq!(client_line("uf CLI 0.4", Some("uf/0.4 (Linux)")), "uf CLI 0.4 · Linux");
+        assert_eq!(
+            client_line("uf CLI 0.4", Some("uf/0.4 (Linux)")),
+            "uf CLI 0.4 · Linux"
+        );
         assert_eq!(
             client_line("FamBam for iOS 0.9", Some("FamBam/0.9 (iPhone; iOS 18)")),
             "FamBam for iOS 0.9 · iPhone"

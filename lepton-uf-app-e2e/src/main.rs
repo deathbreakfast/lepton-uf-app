@@ -77,9 +77,11 @@ async fn main() -> anyhow::Result<()> {
         std::env::var("UF_PUBLIC_BASE_URL").unwrap_or_else(|_| format!("http://{addr}"));
     let device_routes = lepton_host_adapter::device_signin::device_signin_routes(
         lepton_host_adapter::device_signin::DeviceSigninConfig {
-            flow: Arc::new(lepton_auth::device_signin::LeptonDeviceFlow::with_poll_interval(
-                std::time::Duration::ZERO,
-            )),
+            flow: Arc::new(
+                lepton_auth::device_signin::LeptonDeviceFlow::with_poll_interval(
+                    std::time::Duration::ZERO,
+                ),
+            ),
             factory: Arc::clone(&factory),
             verification_uri: format!("{}/auth/device", public_base.trim_end_matches('/')),
             trust_forwarded_for: true,

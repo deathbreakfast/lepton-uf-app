@@ -1,3 +1,6 @@
 service-users.spec.ts › pw-lepton-service-users › pw-lepton-service-users-list-empty-happy
 service-users.spec.ts › pw-lepton-service-users › pw-lepton-service-users-handle-invalid-sad
 service-users.spec.ts › pw-su-detail › pw-su-pause-resume-happy
+devices.spec.ts › pw-devices › pw-device-signin-new-service-user-happy
+devices.spec.ts › pw-devices › pw-device-full-and-paused-switched-off-sad
+tokens.spec.ts › pw-tokens › pw-tokens-wrong-code-sad

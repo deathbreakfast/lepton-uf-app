@@ -190,8 +190,8 @@ pub mod pages;
 pub mod routes;
 
 pub use pages::{
-    DeviceSigninPage, LogoutPage, OAuthCallbackPage, PasswordResetConfirmPage, PasswordResetRequestPage, SigninPage,
-    SignupPage,
+    DeviceSigninPage, LogoutPage, OAuthCallbackPage, PasswordResetConfirmPage,
+    PasswordResetRequestPage, SigninPage, SignupPage,
 };
 pub use routes::paths;
 pub use routes::LeptonAuthRoutes;
