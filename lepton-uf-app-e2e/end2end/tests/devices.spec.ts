@@ -344,7 +344,10 @@ test.describe("pw-devices", () => {
       const pageEl = page.getByTestId("signed-in-devices-page");
       await expect(pageEl).toContainText("They never get your own access.", { timeout: 60_000 });
       await expect(page.getByTestId(`signed-in-devices-row-kitchen-${stamp}`)).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId("nav-user-devices")).toHaveCount(1);
+      if (look !== "phone") {
+        // On a phone the navigation is collapsed and its links aren't rendered.
+        await expect(page.getByTestId("nav-user-devices")).toHaveCount(1);
+      }
       await expectCleanLook(page, `devices page (${look})`);
     }
 
