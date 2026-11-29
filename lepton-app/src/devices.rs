@@ -229,9 +229,11 @@ fn DevicesTable(devices: Vec<DeviceView>, on_changed: Callback<()>) -> impl Into
     view! {
         <Flex vertical=true gap=FlexGap::Medium>
             <div data-testid="signed-in-devices-search">
-                <SearchBox
-                    bind=SearchBoxBind::from(query)
-                    appearance=SearchBoxAppearance::with_placeholder("Search devices")
+                // A plain Input: SearchBox showed the typed text without updating the list.
+                <Input
+                    bind=InputBind { name: "search".into(), ..InputBind::new(query) }
+                    appearance=InputAppearance::with_placeholder("Search devices")
+                    attr:aria-label="Search devices"
                 />
             </div>
             <Show
