@@ -330,6 +330,8 @@
 //! | `/user/service-users/new` | [`service_users::CreateServiceUserPage`] | [`service_users`] |
 //! | `/user/service-users/{service_user_id}` | [`service_users::ServiceUserDetailPage`] | [`service_users`] |
 //! | `/user/service-users/{service_user_id}/token` | [`service_users::ServiceUserTokenPage`] | [`service_users`] |
+//! | `/user/tokens` | [`YourTokensPage`] | personal tokens |
+//! | `/user/devices` | [`DevicesPage`] | devices signed in as the viewer's service users |
 //!
 //! [`UserLayout`] wraps these under the app-bar/left-nav shell; WASM code-split lazy
 //! views ([`AccountSettingsRoute`], [`AppearanceRoute`], [`ProfileRoute`],
@@ -356,6 +358,7 @@ mod clipboard;
 mod confirm_account;
 mod connected_accounts_section;
 mod delivery_settings;
+mod devices;
 mod devices_section;
 mod layout;
 mod lazy_routes;
@@ -364,6 +367,7 @@ mod profile;
 mod profile_photo_display;
 mod profile_photo_upload;
 pub mod service_users;
+mod tokens;
 mod totp_section;
 mod wipe_section;
 
@@ -376,6 +380,7 @@ pub use delivery_settings::{
     save_oauth_settings, save_sms_settings, test_send_email, test_send_sms, DeliveryChanges,
     DeliverySaveReport, DeliverySettingsPage, SectionOutcome,
 };
+pub use devices::{list_my_devices, DevicesPage, DevicesRoute};
 pub use devices_section::SecurityDevicesSection;
 pub use layout::UserLayout;
 pub use lazy_routes::{
@@ -387,6 +392,10 @@ pub use permissions::LeptonPermission;
 pub use profile::{
     get_my_profile, update_my_profile, validate_display_name, ProfileData, ProfilePage,
     MAX_DISPLAY_NAME_CHARS,
+};
+pub use tokens::{
+    api_scopes, create_personal_token, list_personal_tokens, revoke_personal_token,
+    YourTokensPage, YourTokensRoute,
 };
 pub use totp_section::TotpSettingsSection;
 
@@ -431,6 +440,8 @@ pub fn UserAppRoutes() -> impl leptos_router::MatchNestedRoutes + Clone {
             <Route path=path!("service-users/new") view={Lazy::<ServiceUserNewRoute>::new()} />
             <Route path=path!("service-users/:service_user_id") view={Lazy::<ServiceUserDetailRoute>::new()} />
             <Route path=path!("service-users/:service_user_id/token") view={Lazy::<ServiceUserTokenRoute>::new()} />
+            <Route path=path!("tokens") view={Lazy::<YourTokensRoute>::new()} />
+            <Route path=path!("devices") view={Lazy::<DevicesRoute>::new()} />
         </ParentRoute>
     }
     .into_inner()

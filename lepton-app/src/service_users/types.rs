@@ -223,17 +223,19 @@ pub struct ClientSetupStep {
     pub code: String,
 }
 
-/// A new token, returned once by `mint_service_user_token`.
+/// A new token, returned once by `create_service_user_token` or a rotate.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MintedTokenView {
     /// Public token id, safe to show and log.
     pub public_id: String,
     /// The secret. Shown once, never stored by the page.
     pub secret: RevealOnce,
-    /// Expiry date, `YYYY-MM-DD` in UTC.
+    /// Expiry date, for example "Dec 23, 2026".
     pub expires_on: String,
-    /// What the token can do, for example "read Spectra metrics and events".
+    /// The APIs it can call, for example "Magnon read and Magnon change".
     pub can_do: String,
+    /// Scope keys it carries, for its badges.
+    pub scopes: Vec<String>,
     /// Commands for connecting tools.
     pub setup: Vec<ClientSetupStep>,
 }
@@ -304,6 +306,7 @@ mod tests {
             secret: RevealOnce::new("fbtk_owner.abcdef".into()),
             expires_on: "2026-11-14".into(),
             can_do: "read Spectra".into(),
+            scopes: vec!["spectra:read".into()],
             setup: vec![],
         };
         assert!(!format!("{view:?}").contains("abcdef"));

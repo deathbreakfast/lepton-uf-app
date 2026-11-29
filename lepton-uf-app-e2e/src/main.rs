@@ -69,7 +69,36 @@ async fn main() -> anyhow::Result<()> {
     let file_layout = blob_stores_from_env()?;
     let files_config = FilesConfig::new(state.default_backend_key.clone());
 
+    // Device sign-in (`uf login --device`), and one bearer route a device's token can call
+    // so Playwright can check which service user it acts as and that a signed-out or moved
+    // device's old token is refused.
+    let factory = Arc::clone(state.higgs.valence_factory());
+    let public_base =
+        std::env::var("UF_PUBLIC_BASE_URL").unwrap_or_else(|_| format!("http://{addr}"));
+    let device_routes = lepton_host_adapter::device_signin::device_signin_routes(
+        lepton_host_adapter::device_signin::DeviceSigninConfig {
+            flow: Arc::new(lepton_auth::device_signin::LeptonDeviceFlow::with_poll_interval(
+                std::time::Duration::ZERO,
+            )),
+            factory: Arc::clone(&factory),
+            verification_uri: format!("{}/auth/device", public_base.trim_end_matches('/')),
+            trust_forwarded_for: true,
+        },
+    );
+    let bearer_api = Router::new()
+        .route("/api/test/bearer/magnon", axum::routing::get(bearer_whoami))
+        .route_layer(axum::middleware::from_fn_with_state(
+            lepton_identity::tokens::ApiScope::parse("magnon:read")?,
+            lepton_host_adapter::require_scope,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            factory,
+            lepton_host_adapter::bearer_middleware,
+        ));
+
     let app = Router::new()
+        .merge(device_routes)
+        .merge(bearer_api)
         .merge(files_routes(file_layout, files_config))
         .route(
             "/api/test/seed-data",
@@ -131,6 +160,15 @@ async fn main() -> anyhow::Result<()> {
     let _delivery = delivery;
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+/// The actor a bearer token acts as, as JSON.
+async fn bearer_whoami(
+    Extension(lepton_host_adapter::BearerValence(valence)): Extension<
+        lepton_host_adapter::BearerValence,
+    >,
+) -> axum::Json<serde_json::Value> {
+    axum::Json(serde_json::to_value(valence.actor()).unwrap_or_default())
 }
 
 /// Start [`lepton_e2e::mock_oidc`] on `UF_MOCK_OIDC_URL` (default

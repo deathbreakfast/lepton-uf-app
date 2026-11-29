@@ -142,6 +142,8 @@ ssr = [
     "lepton-auth/phone",
     "lepton-auth/totp",
     "lepton-auth/webauthn",
+    # Lab seeding makes service user tokens without the authenticator step.
+    "lepton-auth/test-utils",
     "lepton-auth-ui/ssr",
     "lepton-host-adapter/ssr",
     "oauth-google",

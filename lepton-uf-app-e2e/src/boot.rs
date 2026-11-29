@@ -407,6 +407,7 @@ pub async fn boot_platform() -> anyhow::Result<(
     crate::service_users::boot_service_users(&system)
         .await
         .context("service user gate and lab groups")?;
+    crate::service_users::register_lab_scopes().context("token scopes")?;
     // The Playwright origin. A lane runner sets it per lane.
     let public_base_url = lab_env("UF_PUBLIC_BASE_URL", "http://localhost:3140");
     let delivery = uf_lepton_delivery_boot::install_delivery(
