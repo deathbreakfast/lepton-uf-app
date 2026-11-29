@@ -229,11 +229,9 @@ fn DevicesTable(devices: Vec<DeviceView>, on_changed: Callback<()>) -> impl Into
     view! {
         <Flex vertical=true gap=FlexGap::Medium>
             <div data-testid="signed-in-devices-search">
-                // A plain Input: SearchBox showed the typed text without updating the list.
-                <Input
-                    bind=InputBind { name: "search".into(), ..InputBind::new(query) }
-                    appearance=InputAppearance::with_placeholder("Search devices")
-                    attr:aria-label="Search devices"
+                <SearchBox
+                    bind=SearchBoxBind::from(query)
+                    appearance=SearchBoxAppearance::with_placeholder("Search devices")
                 />
             </div>
             <Show
@@ -258,7 +256,9 @@ fn DevicesTable(devices: Vec<DeviceView>, on_changed: Callback<()>) -> impl Into
                             <Card>
                                 <CardContent>
                                     <Flex vertical=true gap=FlexGap::Medium>
-                                        {shown.get().into_iter().map(|d| view! { <DeviceListRow device=d action=action /> }).collect_view()}
+                                        // Its own closure: component children are built untracked, so
+                                        // the rows only follow the search when read in here.
+                                        {move || shown.get().into_iter().map(|d| view! { <DeviceListRow device=d action=action /> }).collect_view()}
                                     </Flex>
                                 </CardContent>
                             </Card>
