@@ -51,6 +51,7 @@ pub fn scope_badge_text(key: &str) -> String {
 }
 
 /// The scopes a token carries, joined for a sentence: "Magnon read and Magnon change".
+#[cfg(any(feature = "ssr", test))]
 #[must_use]
 pub fn scope_sentence(keys: &[String]) -> String {
     let names: Vec<String> = keys.iter().map(|k| scope_badge_text(k)).collect();

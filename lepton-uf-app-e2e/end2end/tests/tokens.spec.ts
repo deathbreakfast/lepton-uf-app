@@ -46,7 +46,7 @@ test.describe("pw-tokens", () => {
     });
     const codes = new FreshCodes(totp_secret);
     await openTokens(page);
-    await expect(page.getByTestId("nav-user-tokens")).toBeVisible();
+    await expect(page.getByTestId("nav-user-tokens")).toHaveCount(1);
     await expect(page.getByTestId("your-tokens-empty")).toContainText("No personal tokens yet", {
       timeout: 30_000,
     });

@@ -620,7 +620,7 @@ pub enum ServiceUserLabRequest {
         #[serde(default)]
         suspend: bool,
     },
-    /// Give the service user `count` more Lepton tokens, made by hand, as its owner. The
+    /// Replace the service user's Lepton tokens with `count` made by hand, as its owner. The
     /// first one is marked used.
     SeedTokens {
         service_user_id: String,
@@ -730,6 +730,17 @@ pub async fn service_user_lab(
                 ServiceUserId::parse(&service_user_id).map_err(|e| fail(anyhow::anyhow!("{e}")))?;
             let scopes = [lepton_identity::tokens::ApiScope::parse("magnon:read")
                 .map_err(|e| fail(anyhow::anyhow!("{e}")))?];
+            // Replace what it holds, so each call starts from exactly `count` tokens.
+            for old in lepton_auth::service_users::list_service_user_tokens(&v, &id)
+                .await
+                .map_err(|e| fail(e.into()))?
+                .iter()
+                .filter(|t| t.revoked_at().is_none())
+            {
+                lepton_auth::service_users::revoke_service_user_token(&v, &id, &bare_id(old.id()))
+                    .await
+                    .map_err(|e| fail(e.into()))?;
+            }
             let mut ids = Vec::new();
             for i in 0..count {
                 let label = format!("Seeded token {i}");

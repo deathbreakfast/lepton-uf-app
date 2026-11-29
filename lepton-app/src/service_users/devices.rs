@@ -105,6 +105,7 @@ pub fn blocked_reasons(choices: &[ActsAsChoice]) -> Option<String> {
 
 /// "uf CLI 0.4 · Linux": the client, and the platform from the user agent's first
 /// parenthesis when it has one.
+#[cfg(any(feature = "ssr", test))]
 #[must_use]
 pub fn client_line(client: &str, user_agent: Option<&str>) -> String {
     let platform = user_agent
@@ -440,29 +441,29 @@ pub fn ActsAsRadios(
     children: Option<Children>,
 ) -> impl IntoView {
     let reasons = blocked_reasons(&choices);
-    let radios = choices
-        .into_iter()
-        .map(|c| {
-            let test_id = format!("{test_prefix}-{}", c.handle);
-            let label = c.radio_label();
-            if c.blocked.is_some() {
-                // Orbital's Radio has no disabled prop; a disabled fieldset turns this one off.
-                view! {
-                    <fieldset disabled=true aria-disabled="true" data-testid=test_id style="border: 0; margin: 0; padding: 0; min-width: 0;">
-                        <Radio value=c.id label=label />
-                    </fieldset>
-                }
-                .into_any()
-            } else {
-                view! { <div data-testid=test_id><Radio value=c.id label=label /></div> }.into_any()
-            }
-        })
-        .collect_view();
     view! {
         <Field label="Acts as">
             <Flex vertical=true gap=FlexGap::Small>
                 <RadioGroup bind=RadioGroupBind::from(picked)>
-                    {radios}
+                    // Built here so each Radio sits under its RadioGroup.
+                    {choices
+                        .iter()
+                        .map(|c| {
+                            let test_id = format!("{test_prefix}-{}", c.handle);
+                            let label = c.radio_label();
+                            if c.blocked.is_some() {
+                                // Orbital's Radio has no disabled prop; a disabled fieldset turns this one off.
+                                view! {
+                                    <fieldset disabled=true aria-disabled="true" data-testid=test_id style="border: 0; margin: 0; padding: 0; min-width: 0;">
+                                        <Radio value=c.id.clone() label=label />
+                                    </fieldset>
+                                }
+                                .into_any()
+                            } else {
+                                view! { <div data-testid=test_id><Radio value=c.id.clone() label=label /></div> }.into_any()
+                            }
+                        })
+                        .collect_view()}
                     {children.map(|c| c())}
                 </RadioGroup>
                 {reasons.map(|r| view! {
@@ -893,6 +894,24 @@ mod tests {
             Some(
             "@home-dashboard: it has 5 of 5 tokens; sign out a device or revoke a token first. @release-notes: it's paused; resume it first.")
         );
+    }
+
+    #[cfg(feature = "ssr")]
+    #[test]
+    fn acts_as_radios_render_inside_their_group() {
+        let html = Owner::new().with(|| {
+            let picked = RwSignal::new(None::<String>);
+            view! {
+                <ActsAsRadios
+                    choices=vec![choice("metrics-agent", 1, None), choice("home-dashboard", 10, Some(ActsAsBlock::Full))]
+                    picked=picked
+                    test_prefix="device-move-pick"
+                />
+            }
+            .to_html()
+        });
+        assert!(html.contains("device-move-pick-metrics-agent"), "{html}");
+        assert!(html.contains("device-move-pick-reasons"));
     }
 
     #[test]

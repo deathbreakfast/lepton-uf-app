@@ -163,8 +163,10 @@ pub mod ssr {
 pub async fn token_form_context(
     /// Service user id.
     service_user_id: String,
-    /// Access choice keys picked in step 2 of the create flow; their scopes start ticked.
-    preselected: Vec<String>,
+    /// Access choice keys picked in step 2 of the create flow, comma-separated; their scopes
+    /// start ticked. A string rather than a list, since an empty list doesn't survive the
+    /// form encoding server functions use.
+    preselected: String,
 ) -> Result<TokenFormData, ServerFnError> {
     #[cfg(feature = "ssr")]
     {
@@ -181,6 +183,12 @@ pub async fn token_form_context(
                 key: info.scope.as_str().to_string(),
                 label: info.label.clone(),
             })
+            .collect();
+        let preselected: Vec<String> = preselected
+            .split(',')
+            .map(str::trim)
+            .filter(|k| !k.is_empty())
+            .map(str::to_string)
             .collect();
         let (mut ticked, mut can_do) = (Vec::new(), Vec::new());
         if let Some(backend) = crate::service_users::port::use_service_user_access_backend() {
@@ -359,7 +367,7 @@ pub fn TokenForm(
     let service_user_id = service_user.id.clone();
     let context_id = service_user_id.clone();
     let context = Resource::new(
-        move || (context_id.clone(), preselected.clone()),
+        move || (context_id.clone(), preselected.join(",")),
         |(id, pre)| token_form_context(id, pre),
     );
     let handle = service_user.handle.clone();

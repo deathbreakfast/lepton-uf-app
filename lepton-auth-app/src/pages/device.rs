@@ -698,6 +698,7 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
                     && !new_handle.with(|h| h.trim().is_empty())))
     });
 
+    let radio_choices = request.choices.clone();
     let choice_handles: Vec<(String, String)> = request
         .choices
         .iter()
@@ -816,25 +817,6 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
         }
     };
 
-    let radios = request
-        .choices
-        .iter()
-        .map(|c| {
-            let test_id = format!("device-pick-{}", c.handle);
-            let label = radio_label(c);
-            if c.unavailable.is_some() {
-                // Orbital's Radio has no disabled prop; a disabled fieldset turns this one off.
-                view! {
-                    <fieldset disabled=true aria-disabled="true" data-testid=test_id style="border: 0; margin: 0; padding: 0; min-width: 0;">
-                        <Radio value=c.id.clone() label=label />
-                    </fieldset>
-                }
-                .into_any()
-            } else {
-                view! { <div data-testid=test_id><Radio value=c.id.clone() label=label /></div> }.into_any()
-            }
-        })
-        .collect_view();
     let scope_rows = ticks.with_value(|all| {
         all.iter()
             .map(|(s, on)| {
@@ -868,7 +850,8 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
                             <Field label="Acts as">
                                 <Flex vertical=true gap=FlexGap::Small>
                                     <RadioGroup bind=RadioGroupBind::from(picked)>
-                                        {radios}
+                                        // Built here so each Radio sits under its RadioGroup.
+                                        {radio_choices.iter().map(choice_radio).collect_view()}
                                         {request.can_create.then(|| view! {
                                             <div data-testid="device-pick-new">
                                                 <Radio value=NEW.to_string() label="New service user for this device (starts with no groups)".to_string() />
@@ -980,6 +963,23 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
                 </Flex>
             </Flex>
         </div>
+    }
+}
+
+/// One "Acts as" radio; a switched-off choice sits in a disabled fieldset, since Orbital's
+/// Radio has no disabled prop. Call it inside the RadioGroup's children.
+fn choice_radio(c: &DeviceActsAs) -> AnyView {
+    let test_id = format!("device-pick-{}", c.handle);
+    let label = radio_label(c);
+    if c.unavailable.is_some() {
+        view! {
+            <fieldset disabled=true aria-disabled="true" data-testid=test_id style="border: 0; margin: 0; padding: 0; min-width: 0;">
+                <Radio value=c.id.clone() label=label />
+            </fieldset>
+        }
+        .into_any()
+    } else {
+        view! { <div data-testid=test_id><Radio value=c.id.clone() label=label /></div> }.into_any()
     }
 }
 
@@ -1135,5 +1135,63 @@ mod tests {
         assert_eq!(name_from_device("mei-laptop"), "Mei laptop");
         assert_eq!(name_from_device("ci_runner_3"), "Ci runner 3");
         assert_eq!(name_from_device(""), "");
+    }
+}
+
+#[cfg(test)]
+mod render_tests {
+    use super::*;
+
+    fn request(choices: Vec<DeviceActsAs>) -> DeviceRequestView {
+        DeviceRequestView {
+            user_code: "ABCD-EFGH".into(),
+            device: "uf CLI 0.4 on dev".into(),
+            device_name: "dev".into(),
+            asked_from: Some("Linux · 203.0.113.24".into()),
+            requested_scopes: vec!["magnon:read".into()],
+            scopes: vec![DeviceScopeOption {
+                key: "magnon:read".into(),
+                label: "Magnon: Read tasks and projects".into(),
+            }],
+            choices,
+            can_create: true,
+            suggested_handle: "dev".into(),
+            expires_at: 0,
+        }
+    }
+
+    #[test]
+    fn confirm_renders_owned_service_users_and_switched_off_ones() {
+        let choices = vec![
+            DeviceActsAs {
+                id: "u1".into(),
+                handle: "ci-deploy".into(),
+                display_name: "CI deploy".into(),
+                used: 2,
+                limit: 10,
+                unavailable: None,
+            },
+            DeviceActsAs {
+                id: "u2".into(),
+                handle: "release-notes".into(),
+                display_name: "Release notes".into(),
+                used: 0,
+                limit: 10,
+                unavailable: Some("paused".into()),
+            },
+        ];
+        let html = Owner::new().with(|| {
+            let stage = RwSignal::new(Stage::Enter);
+            view! { <Confirm request=request(choices) stage=stage /> }.to_html()
+        });
+        assert!(
+            html.contains("@ci-deploy · CI deploy (2 of 10 tokens)"),
+            "{html}"
+        );
+        assert!(
+            html.contains("@release-notes · Release notes (can&#39;t use now)")
+                || html.contains("(can't use now)")
+        );
+        assert!(html.contains("device-pick-new"));
     }
 }
