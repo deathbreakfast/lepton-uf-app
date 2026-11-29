@@ -382,11 +382,8 @@ test.describe("pw-devices", () => {
     await expectCleanLook(page, "devices empty (phone)");
   });
 
-  // Lepton's device-token create rule reads `expires_at` with `parse_time`, which takes an
-  // integer as seconds, while Valence stores epoch milliseconds, so the rule refuses the
-  // device's token and the poll answers server_error. Turn this on once Lepton reads
-  // milliseconds (follow-up dev-pages-fu3).
-  test.fixme("pw-device-token-collect-happy", async ({ page, request, auth }) => {
+  // The device collects its token, acts as its service user, and gets a new one after Move.
+  test("pw-device-token-collect-happy", async ({ page, request, auth }) => {
     const { email, codes } = await asOwner(request, auth, "devtoken");
     const [from, to] = await seedServiceUsers(request, email, `tok${Date.now()}`, 2);
     const name = `collect-${Date.now()}`;
