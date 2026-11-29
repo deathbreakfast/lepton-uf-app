@@ -334,7 +334,9 @@ test.describe("pw-devices", () => {
     await signInAs(page, request, codes, su.handle, `cli-box-${stamp}`);
     await signInAs(page, request, codes, su.handle, `kitchen-${stamp}`);
 
-    for (const look of ["desktop-light", "phone", "desktop-dark"] as const) {
+    // Phone last: on a phone the navigation collapses, and that choice is remembered for
+    // the looks after it.
+    for (const look of ["desktop-light", "desktop-dark", "phone"] as const) {
       await page.setViewportSize(look === "phone" ? PHONE : DESKTOP);
       if (look === "desktop-dark") {
         await useDarkMode(page);
@@ -343,10 +345,13 @@ test.describe("pw-devices", () => {
       await waitForAppReady(page);
       const pageEl = page.getByTestId("signed-in-devices-page");
       await expect(pageEl).toContainText("They never get your own access.", { timeout: 60_000 });
-      await expect(page.getByTestId(`signed-in-devices-row-kitchen-${stamp}`)).toBeVisible({ timeout: 30_000 });
+      await expect(
+        page.getByTestId(`signed-in-devices-row-kitchen-${stamp}`),
+        `kitchen row (${look})`,
+      ).toBeVisible({ timeout: 30_000 });
       if (look !== "phone") {
         // On a phone the navigation is collapsed and its links aren't rendered.
-        await expect(page.getByTestId("nav-user-devices")).toHaveCount(1);
+        await expect(page.getByTestId("nav-user-devices"), `Devices nav entry (${look})`).toHaveCount(1);
       }
       await expectCleanLook(page, `devices page (${look})`);
     }

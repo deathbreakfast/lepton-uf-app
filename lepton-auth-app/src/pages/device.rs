@@ -436,12 +436,51 @@ enum Stage {
 /// `/auth/device` page.
 #[component]
 pub fn DeviceSigninPage() -> impl IntoView {
+    // Not RequireAuthenticated: its sign-in gate is a dialog that mounts while the session
+    // loads and is disposed once it resolves, and Orbital's focus trap then panics on the
+    // disposed dialog. A plain prompt opens the shell's sign-in dialog instead, which
+    // returns to this page with the code still in the URL.
+    let auth = uf_product::use_auth_state();
+    let signed_in =
+        Memo::new(move |_| matches!(auth.get(), uf_product::AuthSession::Authenticated(_)));
     view! {
         <AuthPageShell>
-            <uf_product::routes::RequireAuthenticated>
+            <Show when=move || signed_in.get() fallback=|| view! { <SignInFirst /> }>
                 <DeviceSignin />
-            </uf_product::routes::RequireAuthenticated>
+            </Show>
         </AuthPageShell>
+    }
+}
+
+/// Shown to someone signed out: sign in, then this page carries on with the code.
+#[component]
+fn SignInFirst() -> impl IntoView {
+    let dialog = uf_product::use_auth_dialog_controller();
+    view! {
+        <ContentContainer max_width="640px".to_string() data_testid="device-signin-page".to_string()>
+            <Card>
+                <CardHeader><Subtitle2>"Sign in a device"</Subtitle2></CardHeader>
+                <CardContent>
+                    <div data-testid="device-sign-in-first">
+                        <Flex vertical=true gap=FlexGap::Medium>
+                            <Body1>"Sign in to allow the device. You'll come back here with its code."</Body1>
+                            <Flex>
+                                <Button
+                                    appearance=ButtonAppearance::Primary
+                                    on_click=Callback::new(move |_| {
+                                        if let Some(dialog) = dialog {
+                                            dialog.open_signin();
+                                        }
+                                    })
+                                >
+                                    "Sign in"
+                                </Button>
+                            </Flex>
+                        </Flex>
+                    </div>
+                </CardContent>
+            </Card>
+        </ContentContainer>
     }
 }
 
