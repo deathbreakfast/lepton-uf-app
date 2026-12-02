@@ -85,26 +85,6 @@ const KNOWN_UPSTREAM_EXCLUDES = [
   '[data-testid="service-user-create-stepper"] .orbital-spinner',
 ];
 
-/** True for white text on Orbital's default brand primary button (3.55:1). */
-function isKnownPrimaryContrast(id: string, html: string): boolean {
-  // orbital_primary_button_contrast_01
-  return id === "color-contrast" && html.includes("orbital-button--primary");
-}
-
-/** True for the warning tint badge ("Paused"), whose text is below 4.5:1 on its tint. */
-function isKnownWarningBadgeContrast(id: string, html: string): boolean {
-  // orbital_warning_badge_contrast_01
-  return id === "color-contrast" && html.includes("orbital-badge--warning");
-}
-
-/** True for Orbital's default link, whose dark-mode text is below 4.5:1 on the card surface. */
-function isKnownDarkLinkContrast(id: string, html: string): boolean {
-  // orbital_link_dark_contrast_01: Orbital's dark --orb-color-brand-link token is
-  // below 4.5:1. Tracked as follow-up orb2-51-fu1 in Orbital; once it ships, bump
-  // the Orbital pin and delete this function.
-  return id === "color-contrast" && html.includes("orbital-link");
-}
-
 /** Run axe (WCAG 2 A/AA) on the page and fail on any violation. */
 export async function expectNoA11yViolations(page: Page, label: string): Promise<void> {
   let builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]);
@@ -113,14 +93,7 @@ export async function expectNoA11yViolations(page: Page, label: string): Promise
   }
   const results = await builder.analyze();
   const summary = results.violations.flatMap((v) =>
-    v.nodes
-      .filter(
-        (n) =>
-          !isKnownPrimaryContrast(v.id, n.html) &&
-          !isKnownWarningBadgeContrast(v.id, n.html) &&
-          !isKnownDarkLinkContrast(v.id, n.html),
-      )
-      .map((n) => `${v.id} (${v.impact}): ${n.target.join(" ")}`),
+    v.nodes.map((n) => `${v.id} (${v.impact}): ${n.target.join(" ")}`),
   );
   expect(summary, `axe violations on ${label}`).toEqual([]);
 }
