@@ -91,6 +91,16 @@ export async function expectNoA11yViolations(page: Page, label: string): Promise
   for (const selector of KNOWN_UPSTREAM_EXCLUDES) {
     builder = builder.exclude(selector);
   }
+  // Let state transitions settle first: a button that just turned enabled
+  // fades from its disabled colors, and axe would measure the blend.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const results = await builder.analyze();
   const summary = results.violations.flatMap((v) =>
     v.nodes.map((n) => `${v.id} (${v.impact}): ${n.target.join(" ")}`),
