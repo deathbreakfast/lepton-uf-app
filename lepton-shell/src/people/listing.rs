@@ -1,7 +1,6 @@
 //! What the open list shows: groups, rows and status lines, worked out from the query,
 //! the server's rows, recent picks and the caller's options.
 
-use leptos::prelude::ViewFn;
 use orbital_primitives::BadgeColor;
 
 use super::types::{
@@ -17,16 +16,11 @@ pub struct Row {
     pub disabled: bool,
     /// Kind badge text and color, when `kind_badges` is on.
     pub badge: Option<(&'static str, BadgeColor)>,
-    /// Caller-supplied chip, for `extra_groups` rows.
-    pub chip: Option<ViewFn>,
-    /// Text the combobox filters and announces the row by.
-    pub text: String,
 }
 
 /// One labelled group in the open list.
 #[derive(Clone)]
 pub struct Group {
-    pub key: String,
     pub label: String,
     pub rows: Vec<Row>,
     /// Shown in place of rows when a searched source or a caller group found nothing.
@@ -88,21 +82,16 @@ pub fn build_listing(input: &ListingInput<'_>) -> Listing {
     let picked = |p: &PickedPrincipal| input.picked.iter().any(|x| x.key() == p.key());
     let excluded = |p: &PickedPrincipal| input.exclude.iter().any(|x| x.key() == p.key());
     // `badge_kind` is the kind the badge names; caller rows pass their option's `kind`.
-    let row = |principal: PickedPrincipal,
-               text: String,
-               chip: Option<ViewFn>,
-               badge_kind: Option<&PrincipalKind>| Row {
+    let row = |principal: PickedPrincipal, badge_kind: Option<&PrincipalKind>| Row {
         disabled: excluded(&principal),
         badge: badge_kind
             .filter(|_| input.kind_badges)
             .and_then(kind_badge),
-        chip,
-        text,
         principal,
     };
 
     let mut groups = Vec::new();
-    for (i, group) in input.extra.iter().enumerate() {
+    for group in input.extra {
         let rows: Vec<Row> = group
             .options
             .iter()
@@ -112,13 +101,7 @@ pub fn build_listing(input: &ListingInput<'_>) -> Listing {
             })
             .map(|o| (o.to_principal(&group.label), o))
             .filter(|(p, _)| !picked(p))
-            .map(|(p, o)| {
-                let text = match &o.secondary {
-                    Some(secondary) => format!("{} {secondary}", o.label),
-                    None => o.label.clone(),
-                };
-                row(p, text, Some(o.chip.clone()), o.kind.as_ref())
-            })
+            .map(|(p, o)| row(p, o.kind.as_ref()))
             .collect();
         let label = match (&group.caption, input.show_sources) {
             (Some(caption), true) => caption.clone(),
@@ -127,7 +110,6 @@ pub fn build_listing(input: &ListingInput<'_>) -> Listing {
         let empty_text = group.empty_text.clone().filter(|_| input.show_sources);
         if !rows.is_empty() || empty_text.is_some() {
             groups.push(Group {
-                key: format!("extra-{i}"),
                 label,
                 empty_text: empty_text.filter(|_| rows.is_empty()),
                 rows,
@@ -141,11 +123,10 @@ pub fn build_listing(input: &ListingInput<'_>) -> Listing {
             .iter()
             .filter(|p| input.kinds.contains(&p.kind) && !picked(p))
             .filter(|p| matches_typed(input.query, &[&p.label]))
-            .map(|p| row(p.clone(), p.label.clone(), None, Some(&p.kind)))
+            .map(|p| row(p.clone(), Some(&p.kind)))
             .collect();
         if !rows.is_empty() {
             groups.push(Group {
-                key: "recent".to_string(),
                 label: "Recent".to_string(),
                 rows,
                 empty_text: None,
@@ -168,21 +149,11 @@ pub fn build_listing(input: &ListingInput<'_>) -> Listing {
         return Listing { groups, status };
     };
 
-    // The server already matched these rows, so the combobox's own text filter must
-    // keep them: their filter text carries the query.
-    let query = input.query.trim();
     for kind in input.kinds {
         let rows: Vec<Row> = results
             .iter()
             .filter(|p| p.kind == *kind && !picked(p))
-            .map(|p| {
-                row(
-                    p.clone(),
-                    format!("{} {query}", p.label),
-                    None,
-                    Some(&p.kind),
-                )
-            })
+            .map(|p| row(p.clone(), Some(&p.kind)))
             .collect();
         let label = if input.show_sources {
             source_caption(kind).map_or_else(|| group_label(kind), str::to_string)
@@ -191,14 +162,12 @@ pub fn build_listing(input: &ListingInput<'_>) -> Listing {
         };
         if !rows.is_empty() {
             groups.push(Group {
-                key: kind.key().to_string(),
                 label,
                 rows,
                 empty_text: None,
             });
         } else if input.show_sources {
             groups.push(Group {
-                key: kind.key().to_string(),
                 label,
                 rows,
                 empty_text: empty_group_text(kind).map(str::to_string),
@@ -214,6 +183,7 @@ pub fn build_listing(input: &ListingInput<'_>) -> Listing {
 pub mod fixtures {
     use super::*;
     use crate::people::types::{kind_badge, PickerOption};
+    use leptos::prelude::ViewFn;
 
     pub fn principal(kind: PrincipalKind, id: &str, label: &str) -> PickedPrincipal {
         PickedPrincipal {
@@ -352,10 +322,7 @@ mod tests {
             ..input("task.auth", None)
         });
         assert_eq!(labels(&by_secondary), ["From this event"]);
-        assert_eq!(
-            by_secondary.groups[0].rows[0].text,
-            "Author trigger.task.author"
-        );
+        assert_eq!(by_secondary.groups[0].rows[0].principal.label, "Author");
     }
 
     #[test]
@@ -424,16 +391,6 @@ mod tests {
         });
         assert_eq!(labels(&listing), ["Teams"]);
         assert_eq!(listing.pick("user:u1"), None);
-    }
-
-    #[test]
-    fn server_rows_keep_query_in_filter_text_happy() {
-        let results = [principal(PrincipalKind::ServiceUser, "s1", "Seeded 0")];
-        let listing = build_listing(&ListingInput {
-            kinds: &[PrincipalKind::ServiceUser],
-            ..input("deploy-bot", Some(&results))
-        });
-        assert_eq!(listing.groups[0].rows[0].text, "Seeded 0 deploy-bot");
     }
 
     #[test]

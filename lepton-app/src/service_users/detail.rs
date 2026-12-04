@@ -313,7 +313,7 @@ pub async fn rotate_service_user_token(
         Ok(MintedTokenView {
             public_id: minted.public_id,
             secret: minted.secret,
-            expires_on: minted.expires_at.format("%Y-%m-%d").to_string(),
+            expires_on: minted.expires_at.to_rfc3339(),
             can_do: summarize(&chosen),
             setup: backend.client_setup(service_user.handle(), &chosen),
         })
@@ -471,8 +471,21 @@ fn Detail(
     view! {
         <Identity service_user=service_user owner=owner last_used_on=last_used_on on_changed=on_changed />
         <TokensCard service_user_id=id.clone() handle=handle.clone() tokens=tokens revealed=revealed on_changed=on_changed />
-        <GroupsCard service_user_id=id handle=handle groups=groups held_access=held_access on_changed=on_changed />
-        <PermissionsCard permissions=permissions />
+        <GroupsCard service_user_id=id.clone() handle=handle groups=groups held_access=held_access on_changed=on_changed />
+        <PermissionsCard service_user_id=id permissions=permissions />
+    }
+}
+
+/// "Last used" and when, or "Never used".
+#[component]
+fn LastUsed(last_used_on: Option<String>) -> impl IntoView {
+    match last_used_on {
+        Some(at) => view! {
+            "Last used "
+            <Timestamp value=at style=TimestampStyle::Date />
+        }
+        .into_any(),
+        None => "Never used".into_any(),
     }
 }
 
@@ -490,11 +503,8 @@ fn Identity(
     } else {
         (BadgeColor::Success, "Active")
     };
-    let used = last_used_on.map_or_else(|| "Never used".to_string(), |d| format!("Last used {d}"));
-    let subtitle = format!(
-        "@{} · Owned by {owner} · Created {} · {used}",
-        service_user.handle, service_user.created_on
-    );
+    let subtitle = format!("@{} · Owned by {owner} · Created ", service_user.handle);
+    let created_on = service_user.created_on.clone();
     let token_path = paths::service_users_token(&service_user.id);
     let handle = service_user.handle.clone();
     let id = service_user.id.clone();
@@ -507,7 +517,14 @@ fn Identity(
                         <ServiceUserBadge />
                     </Flex>
                     <CardHeaderDescription slot>
-                        <span data-testid="service-user-detail-meta"><Caption2>{subtitle}</Caption2></span>
+                        <span data-testid="service-user-detail-meta">
+                            <Caption2>
+                                {subtitle}
+                                <Timestamp value=created_on style=TimestampStyle::Date />
+                                " · "
+                                <LastUsed last_used_on=last_used_on />
+                            </Caption2>
+                        </span>
                     </CardHeaderDescription>
                     <CardHeaderAction slot>
                         <span data-testid="service-user-detail-state">
@@ -873,8 +890,7 @@ fn TokenRow(
         expires_on,
         last_used_on,
     } = token;
-    let dates = format!("{public_id} · Created {created_on} · Expires {expires_on}");
-    let used = last_used_on.map_or_else(|| "Never used".to_string(), |d| format!("Last used {d}"));
+    let id_prefix = format!("{public_id} · Created ");
     let title = format!("Revoke “{label}”?");
     let rotate_title = format!("Rotate “{label}”?");
     let done_text = format!("Token “{label}” revoked");
@@ -934,8 +950,13 @@ fn TokenRow(
             <Flex justify=FlexJustify::SpaceBetween align=FlexAlign::Center gap=FlexGap::Small wrap=FlexWrap::Wrap>
                 <Flex vertical=true>
                     <Body1Strong>{label}</Body1Strong>
-                    <Caption2>{dates}</Caption2>
-                    <Caption2>{used}</Caption2>
+                    <Caption2>
+                        {id_prefix}
+                        <Timestamp value=created_on style=TimestampStyle::Date />
+                        " · Expires "
+                        <Timestamp value=expires_on style=TimestampStyle::Date />
+                    </Caption2>
+                    <Caption2><LastUsed last_used_on=last_used_on /></Caption2>
                 </Flex>
                 <Flex gap=FlexGap::Small>
                     <div data-testid="service-user-detail-token-rotate">
@@ -1016,7 +1037,13 @@ fn TokenRow(
     }
 }
 
-/// A card whose rows scroll inside it, with the row count in its header.
+/// Gauge's page for one service user, where its groups and permissions link on to each group.
+fn gauge_service_user_href(service_user_id: &str) -> String {
+    format!("/permission/service-users/{service_user_id}")
+}
+
+/// A card whose rows scroll inside it, with the row count in its header. With `gauge_href` it
+/// ends with an "Open in Gauge" link, shown even when the list is empty.
 #[component]
 fn ListCard(
     title: &'static str,
@@ -1024,6 +1051,7 @@ fn ListCard(
     description: &'static str,
     empty: &'static str,
     test_id: &'static str,
+    #[prop(optional)] gauge_href: Option<String>,
     children: Children,
 ) -> impl IntoView {
     let heading = format!("{title} ({count})");
@@ -1058,6 +1086,13 @@ fn ListCard(
                             </ScrollArea>
                         }.into_any()
                     }}
+                    {gauge_href.map(|href| view! {
+                        <Flex justify=FlexJustify::End>
+                            <div data-testid=format!("{test_id}-open-in-gauge")>
+                                <Link href=href>"Open in Gauge"</Link>
+                            </div>
+                        </Flex>
+                    })}
                 </CardContent>
             </Card>
         </div>
@@ -1098,6 +1133,7 @@ fn GroupsCard(
             description="The service user holds what these groups hold."
             empty="It isn't in any groups."
             test_id="service-user-detail-groups"
+            gauge_href=gauge_service_user_href(&service_user_id)
         >
             {groups.into_iter().map(|g| view! {
                 <GroupRow
@@ -1203,7 +1239,10 @@ fn GroupRow(
 }
 
 #[component]
-fn PermissionsCard(permissions: Vec<ServiceUserPermissionView>) -> impl IntoView {
+fn PermissionsCard(
+    service_user_id: String,
+    permissions: Vec<ServiceUserPermissionView>,
+) -> impl IntoView {
     let count = permissions.len();
     view! {
         <ListCard
@@ -1212,6 +1251,7 @@ fn PermissionsCard(permissions: Vec<ServiceUserPermissionView>) -> impl IntoView
             description="What the service user can do, through its groups."
             empty="It has no permissions."
             test_id="service-user-detail-permissions"
+            gauge_href=gauge_service_user_href(&service_user_id)
         >
             {permissions.into_iter().map(|p| {
                 let caption = if p.description.is_empty() {
@@ -1263,6 +1303,14 @@ fn NotFound(raw: String) -> impl IntoView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gauge_link_points_at_the_service_user_page() {
+        assert_eq!(
+            gauge_service_user_href("7c41d0e9-2b6a-4f15-9e83-5a0c6d2f1b77"),
+            "/permission/service-users/7c41d0e9-2b6a-4f15-9e83-5a0c6d2f1b77"
+        );
+    }
 
     #[test]
     fn change_error_explains_a_repeated_change() {
