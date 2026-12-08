@@ -6407,7 +6407,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "uf-appearance"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "icondata",
  "inventory",
@@ -6419,7 +6419,7 @@ dependencies = [
 [[package]]
 name = "uf-help"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6443,7 +6443,7 @@ dependencies = [
 [[package]]
 name = "uf-help-macros"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -6454,7 +6454,7 @@ dependencies = [
 [[package]]
 name = "uf-integrations"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "icondata",
  "inventory",
@@ -6558,7 +6558,7 @@ dependencies = [
 [[package]]
 name = "uf-product"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -6568,7 +6568,10 @@ dependencies = [
  "dashmap 5.5.3",
  "higgs",
  "higgs-host",
+ "icondata",
  "inventory",
+ "lepton-auth",
+ "lepton-auth-ui",
  "lepton-host-adapter",
  "lepton-identity",
  "leptos",
@@ -6595,7 +6598,7 @@ dependencies = [
 [[package]]
 name = "uf-product-macros"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -6614,7 +6617,7 @@ dependencies = [
 [[package]]
 name = "uf-search-core"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "anyhow",
  "serde",
@@ -7160,7 +7163,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
