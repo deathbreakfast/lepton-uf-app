@@ -27,10 +27,11 @@
 //! view! { <PersonPicker value=value query=query extra_groups=groups /> };
 //! ```
 //!
-//! `show_sources` names
-//! each group's search source ("People · Lepton users") and keeps a searched group's
-//! header when it found nothing; `kind_badges` ends each row with a Person, Team or
-//! Service user badge. Both are off by default.
+//! Picks sit inside the input, drawn by Orbital's `ChipSelector`: `single` gives a Persona
+//! selector, otherwise each pick is an avatar chip. `show_sources` names each group's
+//! search source ("People · Lepton users") and keeps a searched group listed with "No
+//! teams match." when it found nothing; `kind_badges` ends each row and chip with a
+//! Person, Team or Service user badge. Both are off by default.
 //!
 //! The picker calls [`search_people`], which runs the `lepton_people`,
 //! `lepton_service_users` and `polaron_team` sources with the caller's Valence. A host
@@ -68,7 +69,6 @@
 //! that user, so a suspended person still shows up for others. And without a name index
 //! the source reads at most `valence::MAX_QUERY_LIMIT` profiles per search.
 
-mod chips;
 mod listing;
 mod picker;
 mod rows;

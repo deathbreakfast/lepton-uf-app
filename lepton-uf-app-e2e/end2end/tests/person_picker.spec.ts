@@ -3,6 +3,13 @@
  * the empty box, the keyboard path, source captions with kind badges, a picker of caller
  * rows only that never searches, and caller groups loaded for the typed query. Every
  * scenario runs on a desktop in light mode, on a phone, and on a desktop in dark mode.
+ *
+ * The picker is Orbital's ChipSelector (Persona variant), so picks sit inside the input:
+ * the Persona selector in single mode, an avatar chip with a remove button in multi mode.
+ * Options are `role="option"` rows inside `role="group"` sections named by their header.
+ * Rows, chips and the selected Persona carry `data-value` (the pick's key, such as
+ * `user:<id>`), and rows that can't be picked carry `data-disabled="true"`. The
+ * `role="status"` line at the top of the open list says why the list is short.
  */
 import { test, expect, waitForAppReady } from "./fixtures";
 import {
@@ -90,23 +97,46 @@ function input(page: Page, id: string): Locator {
 
 /** The open listbox that belongs to `id`'s input. */
 async function listFor(page: Page, id: string): Promise<Locator> {
+  await expect(input(page, id)).toHaveAttribute("aria-expanded", "true");
   const controls = await input(page, id).getAttribute("aria-controls");
   expect(controls, "combobox names its listbox").toBeTruthy();
   return page.locator(`[id="${controls}"]`);
 }
 
 async function search(page: Page, id: string, text: string): Promise<Locator> {
-  // fill() focuses without a pointer click, so an open list over the box can't eat it.
-  await input(page, id).fill(text);
+  // Open from the keyboard (ArrowDown), not with a pointer click, so an open list over
+  // the box can't eat it; fill() doesn't send key events, so it doesn't open the list.
+  const box = input(page, id);
+  await box.focus();
+  if ((await box.getAttribute("aria-expanded")) !== "true") {
+    await box.press("ArrowDown");
+  }
+  await box.fill(text);
   return listFor(page, id);
 }
 
 function row(list: Locator, name: string): Locator {
-  return list.getByTestId("person-picker-row").filter({ hasText: name });
+  return list.getByRole("option").filter({ hasText: name });
 }
 
+/** A section of the open list, by its exact header. */
+function group(list: Locator, header: string): Locator {
+  return list.getByRole("group", { name: header, exact: true });
+}
+
+/** A kind badge (Person, Team, Service user) at the end of a row. */
+function badge(scope: Locator): Locator {
+  return scope.getByText(/^(Person|Team|Service user)$/);
+}
+
+/** The picks inside the input: avatar chips (multi) or the selected Persona (single). */
 function chips(page: Page, id: string): Locator {
-  return section(page, id).getByTestId("person-picker-chip");
+  return section(page, id).locator(".orbital-tag-picker-control [data-value]");
+}
+
+/** The status line at the top of the open list, beside its listbox. */
+function status(list: Locator): Locator {
+  return list.locator("xpath=..").getByRole("status");
 }
 
 for (const look of LOOKS) {
@@ -119,7 +149,7 @@ for (const look of LOOKS) {
       const list = await search(page, "pp-multi", word);
       const noor = row(list, `Noor ${capitalized(word)}`);
       await expect(noor).toBeVisible({ timeout: 30_000 });
-      await expect(noor).toHaveAttribute("data-kind", "user");
+      await expect(row(group(list, "People"), `Noor ${capitalized(word)}`)).toBeVisible();
       await expect(noor.locator(".orbital-persona")).toBeVisible();
       await expect(noor).not.toContainText("@");
       if (look === "phone") {
@@ -146,16 +176,12 @@ for (const look of LOOKS) {
       const box = input(page, "pp-multi");
       await box.click();
       const list = await listFor(page, "pp-multi");
-      await expect(list.getByTestId("person-picker-status")).toContainText(
-        "Type 2 or more letters to search.",
-      );
-      await expect(list.getByTestId("person-picker-row")).toHaveCount(0);
+      await expect(list.getByRole("option")).toHaveCount(0);
+      await expect(status(list)).toHaveText("Type 2 or more letters to search.");
 
       await box.fill(word.slice(0, 1));
-      await expect(list.getByTestId("person-picker-status")).toContainText(
-        "Type 2 or more letters to search.",
-      );
-      await expect(list.getByTestId("person-picker-row")).toHaveCount(0);
+      await expect(status(list)).toHaveText("Type 2 or more letters to search.");
+      await expect(list.getByRole("option")).toHaveCount(0);
 
       // A full search in another picker outlasts the debounce, so by the time it answers
       // any search for the one letter would have gone out too. None did.
@@ -163,7 +189,7 @@ for (const look of LOOKS) {
       await input(page, "pp-single").fill(word);
       await answered;
       expect(searched).toEqual([word]);
-      await expect(list.getByTestId("person-picker-row")).toHaveCount(0);
+      await expect(list.getByRole("option")).toHaveCount(0);
     });
 
     test(`pw-person-picker-multi-happy [${look}]`, async ({ page, request, auth }) => {
@@ -180,11 +206,18 @@ for (const look of LOOKS) {
       list = await search(page, "pp-multi", word);
       await row(list, `${Word} crew`).click();
       list = await search(page, "pp-multi", word);
-      const bot = list.locator('[data-testid="person-picker-row"][data-kind="service_user"]');
+      const bot = group(list, "Service users").getByRole("option");
       await expect(bot).toContainText("Service user · owned by you", { timeout: 30_000 });
       await bot.click();
 
+      // The picks are chips inside the input, each with its avatar.
       await expect(chips(page, "pp-multi")).toHaveCount(3);
+      await expect(
+        section(page, "pp-multi").locator(".orbital-tag-picker-control .orbital-avatar"),
+      ).toHaveCount(3);
+      // Scanned once the list has closed: a closing list fades its rows mid-transition.
+      await expect(list).toBeHidden();
+      await expectNoA11yViolations(page, `person picker chips (${look})`);
       await expect(page.getByTestId("pp-multi-value")).toContainText(`Noor ${Word} (user)`);
       await expect(page.getByTestId("pp-multi-value")).toContainText(`${Word} crew (team)`);
       await expect(page.getByTestId("pp-multi-value")).toContainText("(service_user)");
@@ -198,7 +231,7 @@ for (const look of LOOKS) {
 
     test(`pw-person-picker-team-by-id-happy [${look}]`, async ({ page, request, auth }) => {
       // The server matches a team on its id, which isn't in the row's title; the
-      // combobox must still show it.
+      // list must still show it, with the id on its second line.
       const Word = capitalized(uniqueWord());
       const id = await seedTeam(request, `${Word} crew`);
       await openDemo(page, auth, look);
@@ -206,7 +239,7 @@ for (const look of LOOKS) {
       const list = await search(page, "pp-multi", id);
       const team = row(list, `${Word} crew`);
       await expect(team).toBeVisible({ timeout: 30_000 });
-      await expect(team).toHaveAttribute("data-kind", "team");
+      await expect(group(list, "Teams").locator(`[data-value="team:${id}"]`)).toBeVisible();
       await team.click();
 
       await expect(chips(page, "pp-multi")).toHaveCount(1);
@@ -217,8 +250,12 @@ for (const look of LOOKS) {
       const word = uniqueWord();
       const Word = capitalized(word);
       await seedPerson(request, `Noor ${Word}`);
-      await seedPerson(request, `Riya ${Word}`);
+      const riya = await seedPerson(request, `Riya ${Word}`);
       await openDemo(page, auth, look);
+      // Picking must not remount the page: a mark on the demo survives both picks.
+      await page.getByTestId("person-picker-demo").evaluate((el) => {
+        (el as HTMLElement & { ppMark?: number }).ppMark = 1;
+      });
 
       let list = await search(page, "pp-single", word);
       await row(list, `Noor ${Word}`).click();
@@ -226,7 +263,17 @@ for (const look of LOOKS) {
       list = await search(page, "pp-single", word);
       await row(list, `Riya ${Word}`).click();
       await expect(chips(page, "pp-single")).toHaveCount(1);
+      // The Persona selector: the pick is a Persona inside the input, not a chip.
+      const picked = chips(page, "pp-single");
+      await expect(picked).toHaveAttribute("data-value", `user:${riya}`);
+      await expect(picked.locator(".orbital-persona")).toContainText(`Riya ${Word}`);
+      await expect(section(page, "pp-single").getByRole("button", { name: /^Remove/ })).toHaveCount(0);
       await expect(page.getByTestId("pp-single-value")).toHaveText(`Riya ${Word} (user)`);
+      expect(
+        await page
+          .getByTestId("person-picker-demo")
+          .evaluate((el) => (el as HTMLElement & { ppMark?: number }).ppMark),
+      ).toBe(1);
     });
 
     test(`pw-person-picker-excluded-disabled-sad [${look}]`, async ({ page, request, auth }) => {
@@ -237,13 +284,11 @@ for (const look of LOOKS) {
       await openDemo(page, auth, look, `?exclude=${member}`);
 
       const list = await search(page, "pp-multi", word);
-      const noor = row(list, `Noor ${Word}`);
+      const noor = list.locator(`[data-value="user:${member}"]`);
       await expect(noor).toHaveAttribute("data-disabled", "true", { timeout: 30_000 });
-      await expect(list.getByRole("option", { name: `Noor ${Word}` })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
-      await expect(row(list, `Riya ${Word}`)).toHaveAttribute("data-disabled", "false");
+      await expect(noor).toHaveAttribute("aria-disabled", "true");
+      await expect(row(list, `Riya ${Word}`)).toHaveAttribute("aria-disabled", "false");
+      await expect(row(list, `Riya ${Word}`)).not.toHaveAttribute("data-disabled", "true");
       await noor.click({ force: true });
       await expect(chips(page, "pp-multi")).toHaveCount(0);
       await expect(page.getByTestId("pp-multi-value")).toHaveText("Nothing picked");
@@ -283,7 +328,7 @@ for (const look of LOOKS) {
       const list = await search(page, "pp-teams", word);
       await expect(row(list, `${Word} crew`)).toBeVisible({ timeout: 30_000 });
       await expect(row(list, `Noor ${Word}`)).toHaveCount(0);
-      await expect(list.locator('[data-group="user"]')).toHaveCount(0);
+      await expect(group(list, "People")).toHaveCount(0);
     });
 
     test(`pw-person-picker-sources-happy [${look}]`, async ({ page, request, auth }) => {
@@ -295,18 +340,14 @@ for (const look of LOOKS) {
 
       const list = await search(page, "pp-sources", word);
       await expect(row(list, `${Word} crew`)).toBeVisible({ timeout: 30_000 });
-      await expect(list.locator('[data-group="user"]')).toContainText("People · Lepton users");
-      await expect(list.locator('[data-group="team"]')).toContainText(
-        "Teams · Polaron teams you belong to",
-      );
-      await expect(row(list, `Noor ${Word}`).getByTestId("person-picker-badge")).toHaveText(
-        "Person",
-      );
-      await expect(row(list, `${Word} crew`).getByTestId("person-picker-badge")).toHaveText(
-        "Team",
-      );
+      await expect(row(group(list, "People · Lepton users"), `Noor ${Word}`)).toBeVisible();
+      await expect(
+        row(group(list, "Teams · Polaron teams you belong to"), `${Word} crew`),
+      ).toBeVisible();
+      await expect(badge(row(list, `Noor ${Word}`))).toHaveText("Person");
+      await expect(badge(row(list, `${Word} crew`))).toHaveText("Team");
       // The caller's "From this event" group doesn't match, so it isn't listed.
-      await expect(list.locator('[data-group="extra-0"]')).toHaveCount(0);
+      await expect(group(list, "From this event")).toHaveCount(0);
       await expectNoA11yViolations(page, `person picker sources open (${look})`);
     });
 
@@ -317,10 +358,9 @@ for (const look of LOOKS) {
 
       const list = await search(page, "pp-sources", word);
       await expect(row(list, `Riya ${capitalized(word)}`)).toBeVisible({ timeout: 30_000 });
-      const teams = list.locator('[data-group="team"]');
-      await expect(teams).toContainText("Teams · Polaron teams you belong to");
+      const teams = group(list, "Teams · Polaron teams you belong to");
       await expect(teams).toContainText("No teams match.");
-      await expect(teams.getByTestId("person-picker-row")).toHaveCount(0);
+      await expect(teams.getByRole("option")).toHaveCount(0);
     });
 
     test(`pw-person-picker-extra-group-happy [${look}]`, async ({ page, auth }) => {
@@ -328,9 +368,10 @@ for (const look of LOOKS) {
 
       await input(page, "pp-sources").click();
       const list = await listFor(page, "pp-sources");
-      const author = list.locator('[data-testid="person-picker-row"][data-kind="extra"]');
-      await expect(author).toContainText("Task › author");
-      await expect(author.getByTestId("person-picker-badge")).toHaveCount(0);
+      const author = group(list, "From this event").getByRole("option");
+      await expect(author).toContainText("Author");
+      await expect(author).toContainText("trigger.task.author");
+      await expect(badge(author)).toHaveCount(0);
       await author.click();
       await expect(chips(page, "pp-sources")).toHaveCount(1);
       await expect(page.getByTestId("pp-sources-value")).toHaveText("Author (extra)");
@@ -346,7 +387,10 @@ for (const look of LOOKS) {
       });
 
       const list = await search(page, "pp-extra-only", "zz");
-      await expect(list.locator('[data-group="extra-0"]')).toContainText("No people match.");
+      await expect(group(list, "People · Lepton users")).toContainText("No people match.");
+      await expect(list.getByRole("option")).toHaveCount(0);
+      // A picker that searches no kind has its answer already: no "Searching…" line.
+      await expect(list.locator("xpath=..")).not.toContainText("Searching");
       // A search in another picker outlasts the debounce, so a search for "zz" would
       // have gone out by the time it answers. None did.
       const word = uniqueWord();
@@ -355,17 +399,14 @@ for (const look of LOOKS) {
       await answered;
       expect(searched).toEqual([word]);
       await expect(section(page, "pp-extra-only").getByTestId("person-picker-error")).toHaveCount(0);
-      await expect(list).not.toContainText("Searching");
     });
 
     test(`pw-person-picker-extra-group-caption-happy [${look}]`, async ({ page, auth }) => {
       await openDemo(page, auth, look);
 
       const list = await search(page, "pp-extra-only", "In");
-      const group = list.locator('[data-group="extra-0"]');
-      await expect(group).toContainText("People · Lepton users");
-      const ines = row(group, "Ines Moreau");
-      await expect(ines.getByTestId("person-picker-badge")).toHaveText("Person");
+      const ines = row(group(list, "People · Lepton users"), "Ines Moreau");
+      await expect(badge(ines)).toHaveText("Person");
       await expect(section(page, "pp-extra-only").getByTestId("person-picker-error")).toHaveCount(0);
       // Checked while the list is open: a closing list fades its labels mid-transition.
       await expectNoA11yViolations(page, `person picker caller rows (${look})`);
@@ -378,10 +419,10 @@ for (const look of LOOKS) {
 
       // The stand-in source returns fifty groups per query; typing reaches group 55.
       const list = await search(page, "pp-groups", "Group 55");
-      const group = row(list, "Group 55");
-      await expect(group).toBeVisible();
-      await expect(list.getByTestId("person-picker-row")).toHaveCount(1);
-      await group.click();
+      const group55 = row(list, "Group 55");
+      await expect(group55).toBeVisible();
+      await expect(list.getByRole("option")).toHaveCount(1);
+      await group55.click();
       await expect(chips(page, "pp-groups")).toHaveCount(1);
       await expect(page.getByTestId("pp-groups-value")).toHaveText("Group 55 (extra)");
     });
@@ -391,7 +432,7 @@ for (const look of LOOKS) {
 
       const list = await search(page, "pp-groups", "zzz");
       await expect(list).not.toContainText("Permission groups");
-      await expect(list.getByTestId("person-picker-row")).toHaveCount(0);
+      await expect(list.getByRole("option")).toHaveCount(0);
       await expect(chips(page, "pp-groups")).toHaveCount(0);
     });
 
@@ -404,11 +445,11 @@ for (const look of LOOKS) {
 
       const list = await search(page, "pp-multi", word);
       await expect(row(list, `${Word} crew`)).toBeVisible({ timeout: 30_000 });
-      await expect(list.locator('[data-group="user"]')).toContainText("People");
+      await expect(row(group(list, "People"), `Noor ${Word}`)).toBeVisible();
       await expect(list).not.toContainText("Lepton users");
       await expect(list).not.toContainText("Polaron teams you belong to");
       await expect(list).not.toContainText("No teams match.");
-      await expect(list.getByTestId("person-picker-badge")).toHaveCount(0);
+      await expect(badge(list)).toHaveCount(0);
     });
   });
 }

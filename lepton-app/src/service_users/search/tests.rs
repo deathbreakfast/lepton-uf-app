@@ -21,7 +21,8 @@ use lepton_shell::people::sources::SERVICE_USERS;
 use uf_search_core::{SearchSourceKey, SearchSourceRegistry};
 
 use super::{
-    LegacyServiceUserSearchSource, ServiceUserSearchSource, SERVICE_USER_SEARCH_SOURCE_ID,
+    matches, needle, LegacyServiceUserSearchSource, ServiceUserSearchSource,
+    SERVICE_USER_SEARCH_SOURCE_ID,
 };
 
 const MAKER: &str = "maker";
@@ -364,4 +365,23 @@ async fn registry_answers_both_ids_and_skips_unknown_ones() {
         .await
         .expect("unknown id");
     assert_eq!(titles(&none), Vec::<&str>::new());
+}
+
+#[test]
+fn handle_search_drops_one_leading_at_happy() {
+    assert_eq!(needle(" @Admin-Agent "), "admin-agent");
+    assert!(matches(
+        &needle("@admin-agent"),
+        "Admin agent",
+        "admin-agent"
+    ));
+    assert_eq!(needle("@ ops"), "ops");
+}
+
+#[test]
+fn only_one_leading_at_is_dropped_sad() {
+    assert_eq!(needle("@@admin"), "@admin");
+    assert!(!matches(&needle("@@admin"), "Admin agent", "admin-agent"));
+    assert_eq!(needle("ad@min"), "ad@min");
+    assert_eq!(needle("   "), "");
 }
