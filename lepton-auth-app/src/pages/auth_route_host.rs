@@ -1,8 +1,6 @@
 use lepton_auth::routes::parse_referer_from_search;
 use lepton_auth_ui::{AuthDialog, AuthDialogCallbacks, AuthDialogKind};
-use lepton_shell::{
-    retain_frozen_post_auth_referer, sanitize_post_auth_navigate_path, use_return_after_signin,
-};
+use lepton_shell::{retain_frozen_post_auth_referer, sanitize_post_auth_navigate_path, signin_landing};
 use leptos::prelude::*;
 use leptos_router::hooks::{use_location, use_navigate};
 use uf_product::use_auth_context;
@@ -14,8 +12,8 @@ use crate::pages::AuthPageShell;
 /// Freezes the first specific `referer` query value (see
 /// [`lepton_shell::retain_frozen_post_auth_referer`]) and calls `trigger_refresh` on
 /// success so gated `/user/*` routes pick up the authenticated session. After sign-in,
-/// [`lepton_shell::use_return_after_signin`] returns to the frozen referer when the
-/// server landed on its default page, and attaches it to confirm-account.
+/// the dialog's `on_redirect` sends you to the frozen referer when the server's landing is
+/// its default page ([`lepton_shell::signin_landing`]), and attaches it to confirm-account.
 #[component]
 pub fn AuthRouteHost(initial_kind: AuthDialogKind, test_id: &'static str) -> impl IntoView {
     let navigate = use_navigate();
@@ -38,7 +36,7 @@ pub fn AuthRouteHost(initial_kind: AuthDialogKind, test_id: &'static str) -> imp
     // The form navigates to the outcome's `redirect_to` itself; the close effect below
     // must not race it, so it only navigates when the dialog closes without success.
     let auth_finished = RwSignal::new(false);
-    let return_after_signin = use_return_after_signin(false);
+    let navigate_after_signin = navigate.clone();
 
     Effect::new(move |was_open: Option<bool>| {
         let open = auth_dialog_open.get();
@@ -56,13 +54,21 @@ pub fn AuthRouteHost(initial_kind: AuthDialogKind, test_id: &'static str) -> imp
         let auth = auth.clone();
         Callback::new(move |_| {
             auth.trigger_refresh();
-            if auth_dialog_kind.get_untracked() != AuthDialogKind::Logout {
-                return_after_signin(referer_path.get_untracked());
-            }
             auth_finished.set(true);
             auth_dialog_open.set(false);
         })
     };
+
+    let land_after_signin = Callback::new(move |redirect_to: String| {
+        let target = signin_landing(&referer_path.get_untracked(), &redirect_to, false);
+        navigate_after_signin(
+            &target,
+            leptos_router::NavigateOptions {
+                replace: true,
+                ..Default::default()
+            },
+        );
+    });
 
     let switch_to_signin = Callback::new(move |_| {
         auth_dialog_kind.set(AuthDialogKind::Signin);
@@ -81,6 +87,7 @@ pub fn AuthRouteHost(initial_kind: AuthDialogKind, test_id: &'static str) -> imp
                     callbacks=AuthDialogCallbacks {
                         on_close: Some(close_auth_dialog),
                         on_success: Some(finish_auth_dialog),
+                        on_redirect: Some(land_after_signin),
                         on_switch_signin: Some(switch_to_signin),
                         on_switch_signup: Some(switch_to_signup),
                     }

@@ -2419,7 +2419,7 @@ dependencies = [
 [[package]]
 name = "lepton"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#87014fa637c36732fc7a578dbf7a01f78d964847"
+source = "git+https://github.com/deathbreakfast/lepton?branch=main#90367b6245069635121237a0674e59d1e05aa019"
 dependencies = [
  "lepton-host-adapter",
 ]
@@ -2470,7 +2470,7 @@ dependencies = [
 [[package]]
 name = "lepton-auth"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#87014fa637c36732fc7a578dbf7a01f78d964847"
+source = "git+https://github.com/deathbreakfast/lepton?branch=main#90367b6245069635121237a0674e59d1e05aa019"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2558,7 +2558,7 @@ dependencies = [
 [[package]]
 name = "lepton-auth-ui"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#87014fa637c36732fc7a578dbf7a01f78d964847"
+source = "git+https://github.com/deathbreakfast/lepton?branch=main#90367b6245069635121237a0674e59d1e05aa019"
 dependencies = [
  "cfg-if",
  "lepton-auth",
@@ -2576,7 +2576,7 @@ dependencies = [
 [[package]]
 name = "lepton-e2e"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#87014fa637c36732fc7a578dbf7a01f78d964847"
+source = "git+https://github.com/deathbreakfast/lepton?branch=main#90367b6245069635121237a0674e59d1e05aa019"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2601,7 +2601,7 @@ dependencies = [
 [[package]]
 name = "lepton-host-adapter"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#87014fa637c36732fc7a578dbf7a01f78d964847"
+source = "git+https://github.com/deathbreakfast/lepton?branch=main#90367b6245069635121237a0674e59d1e05aa019"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2634,7 +2634,7 @@ dependencies = [
 [[package]]
 name = "lepton-identity"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#87014fa637c36732fc7a578dbf7a01f78d964847"
+source = "git+https://github.com/deathbreakfast/lepton?branch=main#90367b6245069635121237a0674e59d1e05aa019"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2697,7 +2697,7 @@ dependencies = [
 [[package]]
 name = "lepton-sms"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#87014fa637c36732fc7a578dbf7a01f78d964847"
+source = "git+https://github.com/deathbreakfast/lepton?branch=main#90367b6245069635121237a0674e59d1e05aa019"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2712,7 +2712,7 @@ dependencies = [
 [[package]]
 name = "lepton-smtp"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#87014fa637c36732fc7a578dbf7a01f78d964847"
+source = "git+https://github.com/deathbreakfast/lepton?branch=main#90367b6245069635121237a0674e59d1e05aa019"
 dependencies = [
  "async-trait",
  "hickory-resolver",
@@ -2728,7 +2728,7 @@ dependencies = [
 [[package]]
 name = "lepton-test-support"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#87014fa637c36732fc7a578dbf7a01f78d964847"
+source = "git+https://github.com/deathbreakfast/lepton?branch=main#90367b6245069635121237a0674e59d1e05aa019"
 dependencies = [
  "axum",
  "chrono",
@@ -7184,7 +7184,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

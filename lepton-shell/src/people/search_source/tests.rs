@@ -576,7 +576,14 @@ async fn own_disabled_or_unverified_account_is_left_out() {
 }
 
 #[tokio::test]
-#[ignore = "needs lepton follow-up: User.status readable by signed-in users"]
+async fn only_active_accounts_are_listed_happy() {
+    let system = three_people().await;
+    let viewer = as_user(&system, "viewer-active");
+    assert_eq!(titles(&search(&viewer, "ada", 10).await), ["Ada Lovelace"]);
+    assert_eq!(titles(&search(&viewer, "alan", 10).await), ["Alan Turing"]);
+}
+
+#[tokio::test]
 async fn another_users_disabled_account_is_left_out() {
     let system = store();
     seed(
