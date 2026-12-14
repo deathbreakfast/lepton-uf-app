@@ -182,6 +182,20 @@ rand_core = { version = "0.6", features = ["std"] }
 chrono = { version = "0.4", features = ["serde"] }
 
 # Kits may still declare Valence/Photon/Orbital via crates.io; unify onto uf-dev git.
+# TEMPORARY: AuthDialogCallbacks.on_redirect and profiles::backfill_email_display_names are
+# on deathbreakfast/lepton main (#46) but not yet on unified-field-dev/lepton main. Drop this
+# block and `cargo update -p lepton-identity` once they land upstream.
+[patch."https://github.com/unified-field-dev/lepton"]
+lepton = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
+lepton-auth = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
+lepton-auth-ui = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
+lepton-e2e = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
+lepton-host-adapter = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
+lepton-identity = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
+lepton-sms = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
+lepton-smtp = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
+lepton-test-support = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
+
 [patch.crates-io]
 uf-valence = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
 uf-valence-codegen = { git = "https://github.com/unified-field-dev/valence", branch = "main" }

@@ -446,14 +446,20 @@ fn auth_hosts_sanitize_referer_happy_path() {
         "AuthRouteHost must refresh the client session after sign-in so gated routes do not keep the anonymous gate"
     );
     assert!(
-        host.contains("return_after_signin(referer_path.get_untracked())"),
-        "AuthRouteHost must return to the frozen referer after the sign-in redirect lands"
+        host.contains("on_redirect: Some(land_after_signin)")
+            && host.contains("signin_landing(&referer_path.get_untracked()"),
+        "AuthRouteHost must pass on_redirect that lands on the frozen referer"
     );
     let shell = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/lib.rs"))
         .expect("read lepton-shell lib.rs");
     assert!(
-        shell.contains("return_after_signin(post_auth_referer.get_untracked())"),
-        "AppBarUserMenu must return to the dialog's snapshot after the sign-in redirect lands"
+        shell.contains("on_redirect: Some(land_after_signin)")
+            && shell.contains("signin_landing(&post_auth_referer.get_untracked()"),
+        "AppBarUserMenu must pass on_redirect that lands on the dialog's snapshot"
+    );
+    assert!(
+        !shell.contains("use_return_after_signin") && !host.contains("use_return_after_signin"),
+        "use_return_after_signin is replaced by on_redirect"
     );
 }
 
