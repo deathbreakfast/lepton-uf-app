@@ -524,7 +524,9 @@ mod tests {
         let profile = UserProfile::create(
             profile,
             system,
-            valence::use_!(r"**Test:** the boot backfill test seeds a **profile** with a chosen display name."),
+            valence::use_!(
+                r"**Test:** the boot backfill test seeds a **profile** with a chosen display name."
+            ),
         )
         .await
         .expect("create profile");
@@ -535,7 +537,9 @@ mod tests {
         UserProfile::get(
             profile,
             system,
-            valence::use_!(r"**Test:** the boot backfill test **reloads a profile** to check its display name."),
+            valence::use_!(
+                r"**Test:** the boot backfill test **reloads a profile** to check its display name."
+            ),
         )
         .await
         .expect("get profile")

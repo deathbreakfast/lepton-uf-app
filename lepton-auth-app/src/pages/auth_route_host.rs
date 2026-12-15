@@ -1,6 +1,8 @@
 use lepton_auth::routes::parse_referer_from_search;
 use lepton_auth_ui::{AuthDialog, AuthDialogCallbacks, AuthDialogKind};
-use lepton_shell::{retain_frozen_post_auth_referer, sanitize_post_auth_navigate_path, signin_landing};
+use lepton_shell::{
+    retain_frozen_post_auth_referer, sanitize_post_auth_navigate_path, signin_landing,
+};
 use leptos::prelude::*;
 use leptos_router::hooks::{use_location, use_navigate};
 use uf_product::use_auth_context;
