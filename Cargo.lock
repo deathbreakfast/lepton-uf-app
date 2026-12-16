@@ -6411,7 +6411,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "uf-appearance"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#8fdc033f987e7ecad720981f1c4f6593cc72f9f4"
+source = "git+https://github.com/deathbreakfast/unified-field-product?branch=agent%2Flepton-fub-6e86-fu1a#3431f1892d7bcd1de4e2f10d809221c6d6d520e3"
 dependencies = [
  "icondata",
  "inventory",
@@ -6423,7 +6423,7 @@ dependencies = [
 [[package]]
 name = "uf-help"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#8fdc033f987e7ecad720981f1c4f6593cc72f9f4"
+source = "git+https://github.com/deathbreakfast/unified-field-product?branch=agent%2Flepton-fub-6e86-fu1a#3431f1892d7bcd1de4e2f10d809221c6d6d520e3"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6447,7 +6447,7 @@ dependencies = [
 [[package]]
 name = "uf-help-macros"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#8fdc033f987e7ecad720981f1c4f6593cc72f9f4"
+source = "git+https://github.com/deathbreakfast/unified-field-product?branch=agent%2Flepton-fub-6e86-fu1a#3431f1892d7bcd1de4e2f10d809221c6d6d520e3"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -6458,7 +6458,7 @@ dependencies = [
 [[package]]
 name = "uf-integrations"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#8fdc033f987e7ecad720981f1c4f6593cc72f9f4"
+source = "git+https://github.com/deathbreakfast/unified-field-product?branch=agent%2Flepton-fub-6e86-fu1a#3431f1892d7bcd1de4e2f10d809221c6d6d520e3"
 dependencies = [
  "icondata",
  "inventory",
@@ -6579,7 +6579,7 @@ dependencies = [
 [[package]]
 name = "uf-product"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#8fdc033f987e7ecad720981f1c4f6593cc72f9f4"
+source = "git+https://github.com/deathbreakfast/unified-field-product?branch=agent%2Flepton-fub-6e86-fu1a#3431f1892d7bcd1de4e2f10d809221c6d6d520e3"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -6619,7 +6619,7 @@ dependencies = [
 [[package]]
 name = "uf-product-macros"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#8fdc033f987e7ecad720981f1c4f6593cc72f9f4"
+source = "git+https://github.com/deathbreakfast/unified-field-product?branch=agent%2Flepton-fub-6e86-fu1a#3431f1892d7bcd1de4e2f10d809221c6d6d520e3"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -6638,7 +6638,7 @@ dependencies = [
 [[package]]
 name = "uf-search-core"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#8fdc033f987e7ecad720981f1c4f6593cc72f9f4"
+source = "git+https://github.com/deathbreakfast/unified-field-product?branch=agent%2Flepton-fub-6e86-fu1a#3431f1892d7bcd1de4e2f10d809221c6d6d520e3"
 dependencies = [
  "anyhow",
  "serde",
