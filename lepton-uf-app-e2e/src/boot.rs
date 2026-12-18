@@ -103,7 +103,13 @@ impl DatabaseBackend for TolerantMemBackend {
                 .into_iter()
                 .filter(|row| row.get(&field).is_some_and(|v| wanted.contains(v)))
                 .collect(),
-            None => self.inner.execute_compiled_query(compiled).await?,
+            None => self
+                .inner
+                .execute_compiled_query(compiled)
+                .await
+                .inspect_err(|e| {
+                    tracing::warn!(query = %compiled.query_string, error = %e, "lab backend query failed");
+                })?,
         };
         if compiled
             .query_string
@@ -151,7 +157,10 @@ impl DatabaseBackend for TolerantMemBackend {
         id: &str,
         content: serde_json::Value,
     ) -> valence::Result<serde_json::Value> {
-        self.inner.update_record(table, id, content).await
+        self.inner
+            .update_record(table, id, content)
+            .await
+            .inspect_err(|e| tracing::warn!(table, error = %e, "lab backend update failed"))
     }
 
     async fn merge_record(
@@ -173,7 +182,10 @@ impl DatabaseBackend for TolerantMemBackend {
     }
 
     async fn delete_record(&self, table: &str, id: &str) -> valence::Result<()> {
-        self.inner.delete_record(table, id).await
+        self.inner
+            .delete_record(table, id)
+            .await
+            .inspect_err(|e| tracing::warn!(table, error = %e, "lab backend delete failed"))
     }
 
     async fn relate_edge(
