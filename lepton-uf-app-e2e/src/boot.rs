@@ -605,6 +605,52 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn owner_can_delete_a_service_user_row_happy() {
+        use lepton_identity::generated::{
+            ServiceUserAccount, ServiceUserAccountOwnerKind, ServiceUserAccountStatus,
+        };
+        let (state, ..) = boot_platform().await.expect("boot");
+        let system = system_valence(state.valence_router, &state.default_backend_key)
+            .expect("system valence");
+        let now = chrono::Utc::now();
+        let owner = RecordId::new("user", "maker-alice");
+        let row = ServiceUserAccount::new(
+            Some(owner.clone()),
+            ServiceUserAccountOwnerKind::User,
+            Some(owner),
+            "diag".into(),
+            "diagbot".into(),
+            "Diag".into(),
+            None,
+            ServiceUserAccountStatus::Active,
+            None,
+            now,
+            now,
+        )
+        .expect("row");
+        ServiceUserAccount::upsert(
+            "su-diag-1",
+            row,
+            &system,
+            valence::use_!(r"**Test:** the boot test seeds a **service user** so an owner delete can be checked."),
+        )
+        .await
+        .expect("seed service user");
+        let alice = system.with_actor(Actor::User {
+            user_id: "maker-alice".to_string(),
+        });
+
+        let deleted = ServiceUserAccount::delete(
+            "su-diag-1",
+            &alice,
+            valence::use_!(r"**Test:** the boot test **deletes a service user** as its owner."),
+        )
+        .await;
+
+        assert!(deleted.is_ok(), "owner delete failed: {deleted:?}");
+    }
+
+    #[tokio::test]
     async fn backfill_on_a_user_handle_is_refused_sad() {
         let (state, ..) = boot_platform().await.expect("boot");
         let system = system_valence(state.valence_router, &state.default_backend_key)
