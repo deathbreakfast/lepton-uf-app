@@ -22,6 +22,7 @@ fn request() -> StepUpRequest {
             "Enter the code from your authenticator app to add your service user to a group."
                 .to_string(),
         ),
+        action: None,
         policy: StepUpPolicy::Totp,
     }
 }
@@ -33,6 +34,7 @@ fn mint_request() -> StepUpRequest {
             "Enter the code from your authenticator app to mint a token for your service user."
                 .to_string(),
         ),
+        action: None,
         policy: StepUpPolicy::Totp,
     }
 }
