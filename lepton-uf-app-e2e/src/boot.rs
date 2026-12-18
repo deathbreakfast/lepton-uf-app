@@ -478,6 +478,7 @@ pub fn system_valence(
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)] // test fixtures fail loudly
 mod tests {
     use super::*;
     use lepton_identity::generated::{User, UserProfile, UserStatus, UserUserType};
