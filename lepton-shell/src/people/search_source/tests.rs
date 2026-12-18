@@ -109,6 +109,12 @@ async fn seed(system: &Valence, p: Person<'_>) {
         now,
         now,
         None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
     )
     .expect("profile");
     UserProfile::upsert(&profile_id, profile, system, valence::use_!(r"**Test:** Fixture **User Profile** save for the people search tests so a display name can be searched. CI and developers running the suite only."))
@@ -145,6 +151,12 @@ async fn give_photo(system: &Valence, person_id: &str, display_name: &str, statu
         now,
         now,
         Some(RecordId::new("profile_photo", photo_id.as_str())),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
     )
     .expect("profile");
     UserProfile::upsert(&profile_id, profile, system, valence::use_!(r"**Test:** Fixture **User Profile** save for the people search tests pointing the profile at its fixture photo. CI and developers running the suite only."))
@@ -367,6 +379,12 @@ async fn no_photo_or_a_missing_photo_record_gives_no_url_sad() {
         now,
         now,
         Some(RecordId::new("profile_photo", "gone")),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
     )
     .expect("profile");
     UserProfile::upsert(&format!("profile{GRACE}"), profile, &system, valence::use_!(r"**Test:** Fixture **User Profile** save for the people search tests pointing at a photo that doesn't exist. CI and developers running the suite only."))

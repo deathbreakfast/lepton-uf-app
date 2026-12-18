@@ -11,6 +11,7 @@ fn request() -> StepUpRequest {
             "Enter the code from your authenticator app to save sign-in and delivery settings."
                 .to_string(),
         ),
+        action: None,
         policy: StepUpPolicy::Totp,
     }
 }
