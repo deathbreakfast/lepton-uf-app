@@ -95,7 +95,6 @@ impl DatabaseBackend for TolerantMemBackend {
         &self,
         compiled: &CompiledQuery,
     ) -> valence::Result<Vec<serde_json::Value>> {
-        tracing::info!(query = %compiled.query_string, "lab backend query");
         let rows = match split_in_list(compiled) {
             Some((without_where, field, wanted)) => self
                 .inner
@@ -104,13 +103,7 @@ impl DatabaseBackend for TolerantMemBackend {
                 .into_iter()
                 .filter(|row| row.get(&field).is_some_and(|v| wanted.contains(v)))
                 .collect(),
-            None => self
-                .inner
-                .execute_compiled_query(compiled)
-                .await
-                .inspect_err(|e| {
-                    tracing::warn!(query = %compiled.query_string, error = %e, "lab backend query failed");
-                })?,
+            None => self.inner.execute_compiled_query(compiled).await?,
         };
         if compiled
             .query_string
@@ -133,9 +126,7 @@ impl DatabaseBackend for TolerantMemBackend {
     }
 
     async fn ensure_schemaless_table(&self, table: &str) -> valence::Result<()> {
-        self.inner.ensure_schemaless_table(table).await.inspect_err(
-            |e| tracing::warn!(table, error = %e, "lab backend ensure_schemaless_table failed"),
-        )
+        self.inner.ensure_schemaless_table(table).await
     }
 
     async fn get_record(
@@ -143,11 +134,7 @@ impl DatabaseBackend for TolerantMemBackend {
         table: &str,
         id: &str,
     ) -> valence::Result<Option<serde_json::Value>> {
-        tracing::info!(table, "lab backend get_record");
-        self.inner
-            .get_record(table, id)
-            .await
-            .inspect_err(|e| tracing::warn!(table, error = %e, "lab backend get_record failed"))
+        self.inner.get_record(table, id).await
     }
 
     async fn create_record(
@@ -155,11 +142,7 @@ impl DatabaseBackend for TolerantMemBackend {
         table: &str,
         content: serde_json::Value,
     ) -> valence::Result<serde_json::Value> {
-        tracing::info!(table, "lab backend create_record");
-        self.inner
-            .create_record(table, content)
-            .await
-            .inspect_err(|e| tracing::warn!(table, error = %e, "lab backend create_record failed"))
+        self.inner.create_record(table, content).await
     }
 
     async fn update_record(
@@ -168,11 +151,7 @@ impl DatabaseBackend for TolerantMemBackend {
         id: &str,
         content: serde_json::Value,
     ) -> valence::Result<serde_json::Value> {
-        tracing::info!(table, "lab backend update_record");
-        self.inner
-            .update_record(table, id, content)
-            .await
-            .inspect_err(|e| tracing::warn!(table, error = %e, "lab backend update failed"))
+        self.inner.update_record(table, id, content).await
     }
 
     async fn merge_record(
@@ -181,11 +160,7 @@ impl DatabaseBackend for TolerantMemBackend {
         id: &str,
         patch: serde_json::Value,
     ) -> valence::Result<serde_json::Value> {
-        tracing::info!(table, "lab backend merge_record");
-        self.inner
-            .merge_record(table, id, patch)
-            .await
-            .inspect_err(|e| tracing::warn!(table, error = %e, "lab backend merge_record failed"))
+        self.inner.merge_record(table, id, patch).await
     }
 
     async fn upsert_record(
@@ -194,19 +169,11 @@ impl DatabaseBackend for TolerantMemBackend {
         id: &str,
         content: serde_json::Value,
     ) -> valence::Result<serde_json::Value> {
-        tracing::info!(table, "lab backend upsert_record");
-        self.inner
-            .upsert_record(table, id, content)
-            .await
-            .inspect_err(|e| tracing::warn!(table, error = %e, "lab backend upsert_record failed"))
+        self.inner.upsert_record(table, id, content).await
     }
 
     async fn delete_record(&self, table: &str, id: &str) -> valence::Result<()> {
-        tracing::info!(table, "lab backend delete_record");
-        self.inner
-            .delete_record(table, id)
-            .await
-            .inspect_err(|e| tracing::warn!(table, error = %e, "lab backend delete failed"))
+        self.inner.delete_record(table, id).await
     }
 
     async fn relate_edge(
@@ -215,12 +182,7 @@ impl DatabaseBackend for TolerantMemBackend {
         edge_table: &str,
         to: &RecordId,
     ) -> valence::Result<()> {
-        self.inner
-            .relate_edge(from, edge_table, to)
-            .await
-            .inspect_err(
-                |e| tracing::warn!(edge_table, error = %e, "lab backend relate_edge failed"),
-            )
+        self.inner.relate_edge(from, edge_table, to).await
     }
 
     async fn unrelate_edge(
@@ -229,12 +191,7 @@ impl DatabaseBackend for TolerantMemBackend {
         edge_table: &str,
         to: &RecordId,
     ) -> valence::Result<()> {
-        self.inner
-            .unrelate_edge(from, edge_table, to)
-            .await
-            .inspect_err(
-                |e| tracing::warn!(edge_table, error = %e, "lab backend unrelate_edge failed"),
-            )
+        self.inner.unrelate_edge(from, edge_table, to).await
     }
 
     async fn get_edge_targets(
@@ -242,12 +199,7 @@ impl DatabaseBackend for TolerantMemBackend {
         from: &RecordId,
         edge_table: &str,
     ) -> valence::Result<Vec<RecordId>> {
-        self.inner
-            .get_edge_targets(from, edge_table)
-            .await
-            .inspect_err(
-                |e| tracing::warn!(edge_table, error = %e, "lab backend get_edge_targets failed"),
-            )
+        self.inner.get_edge_targets(from, edge_table).await
     }
 
     async fn define_unique_index(&self, table: &str, field: &str) -> valence::Result<()> {
