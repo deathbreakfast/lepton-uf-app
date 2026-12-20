@@ -35,8 +35,9 @@ pub fn AuthRouteHost(initial_kind: AuthDialogKind, test_id: &'static str) -> imp
 
     let auth_dialog_open = RwSignal::new(true);
     let auth_dialog_kind = RwSignal::new(initial_kind);
-    // The form navigates to the outcome's `redirect_to` itself; the close effect below
-    // must not race it, so it only navigates when the dialog closes without success.
+    // After sign-in the form hands `redirect_to` to `on_redirect` (`land_after_signin`),
+    // which picks the destination; the close effect below must not race it, so it only
+    // navigates when the dialog closes without success.
     let auth_finished = RwSignal::new(false);
     let navigate_after_signin = navigate.clone();
 

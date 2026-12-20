@@ -182,8 +182,9 @@
 //!
 //! ## Return after sign-in
 //!
-//! The sign-in form navigates to the server's `redirect_to`, which is `/welcome` for a
-//! `"/"` referer and `/user/confirm-account` (with no return path) for an unverified email.
+//! The sign-in form hands the server's `redirect_to` to the host's `on_redirect` callback
+//! instead of navigating itself. That value is `/welcome` for a `"/"` referer and
+//! `/user/confirm-account` (with no return path) for an unverified email.
 //! [`post_signin_target`] decides whether to go on from there: back to the frozen
 //! referer, or to confirm-account with that referer attached. [`signin_landing`]
 //! applies that rule to the redirect. [`AppBarUserMenu`] and

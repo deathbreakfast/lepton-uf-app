@@ -197,7 +197,9 @@ lepton-smtp = { git = "https://github.com/deathbreakfast/lepton", branch = "main
 lepton-test-support = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
 
 # TEMPORARY: uf-product needs the StepUpRequest.action fix (unified-field-product, same task)
-# to build against lepton main. Drop once it merges and the lockfile is updated.
+# to build against lepton main. This pins a feature branch, so the rev stops fetching once the
+# branch is deleted after its PR merges. Drop it, and the lepton patch above, as soon as the
+# upstream PRs land and refresh the lockfile.
 [patch."https://github.com/unified-field-dev/unified-field-product"]
 uf-appearance = { git = "https://github.com/deathbreakfast/unified-field-product", branch = "agent/lepton-fub-6e86-fu1a" }
 uf-help = { git = "https://github.com/deathbreakfast/unified-field-product", branch = "agent/lepton-fub-6e86-fu1a" }
