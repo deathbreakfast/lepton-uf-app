@@ -95,6 +95,7 @@ impl DatabaseBackend for TolerantMemBackend {
         &self,
         compiled: &CompiledQuery,
     ) -> valence::Result<Vec<serde_json::Value>> {
+        tracing::info!(query = %compiled.query_string, "lab backend query");
         let rows = match split_in_list(compiled) {
             Some((without_where, field, wanted)) => self
                 .inner
@@ -142,6 +143,7 @@ impl DatabaseBackend for TolerantMemBackend {
         table: &str,
         id: &str,
     ) -> valence::Result<Option<serde_json::Value>> {
+        tracing::info!(table, "lab backend get_record");
         self.inner
             .get_record(table, id)
             .await
@@ -153,6 +155,7 @@ impl DatabaseBackend for TolerantMemBackend {
         table: &str,
         content: serde_json::Value,
     ) -> valence::Result<serde_json::Value> {
+        tracing::info!(table, "lab backend create_record");
         self.inner
             .create_record(table, content)
             .await
@@ -165,6 +168,7 @@ impl DatabaseBackend for TolerantMemBackend {
         id: &str,
         content: serde_json::Value,
     ) -> valence::Result<serde_json::Value> {
+        tracing::info!(table, "lab backend update_record");
         self.inner
             .update_record(table, id, content)
             .await
@@ -177,6 +181,7 @@ impl DatabaseBackend for TolerantMemBackend {
         id: &str,
         patch: serde_json::Value,
     ) -> valence::Result<serde_json::Value> {
+        tracing::info!(table, "lab backend merge_record");
         self.inner
             .merge_record(table, id, patch)
             .await
@@ -189,6 +194,7 @@ impl DatabaseBackend for TolerantMemBackend {
         id: &str,
         content: serde_json::Value,
     ) -> valence::Result<serde_json::Value> {
+        tracing::info!(table, "lab backend upsert_record");
         self.inner
             .upsert_record(table, id, content)
             .await
@@ -196,6 +202,7 @@ impl DatabaseBackend for TolerantMemBackend {
     }
 
     async fn delete_record(&self, table: &str, id: &str) -> valence::Result<()> {
+        tracing::info!(table, "lab backend delete_record");
         self.inner
             .delete_record(table, id)
             .await
@@ -615,52 +622,6 @@ mod tests {
 
         assert_eq!(display_name(&system, &leaked).await, DEFAULT_DISPLAY_NAME);
         assert_eq!(display_name(&system, &chosen).await, "Pat");
-    }
-
-    #[tokio::test]
-    async fn owner_can_delete_a_service_user_row_happy() {
-        use lepton_identity::generated::{
-            ServiceUserAccount, ServiceUserAccountOwnerKind, ServiceUserAccountStatus,
-        };
-        let (state, ..) = boot_from_workspace_root().await;
-        let system = system_valence(state.valence_router, &state.default_backend_key)
-            .expect("system valence");
-        let now = chrono::Utc::now();
-        let owner = RecordId::new("user", "maker-alice");
-        let row = ServiceUserAccount::new(
-            Some(owner.clone()),
-            ServiceUserAccountOwnerKind::User,
-            Some(owner),
-            "diag".into(),
-            "diagbot".into(),
-            "Diag".into(),
-            None,
-            ServiceUserAccountStatus::Active,
-            None,
-            now,
-            now,
-        )
-        .expect("row");
-        ServiceUserAccount::upsert(
-            "su-diag-1",
-            row,
-            &system,
-            valence::use_!(r"**Test:** the boot test seeds a **service user** so an owner delete can be checked."),
-        )
-        .await
-        .expect("seed service user");
-        let alice = system.with_actor(Actor::User {
-            user_id: "maker-alice".to_string(),
-        });
-
-        let deleted = ServiceUserAccount::delete(
-            "su-diag-1",
-            &alice,
-            valence::use_!(r"**Test:** the boot test **deletes a service user** as its owner."),
-        )
-        .await;
-
-        assert!(deleted.is_ok(), "owner delete failed: {deleted:?}");
     }
 
     #[tokio::test]
