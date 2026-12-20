@@ -526,6 +526,19 @@ mod tests {
     use lepton_identity::profiles::DEFAULT_DISPLAY_NAME;
     use valence::Model;
 
+    /// `boot_platform` reads the Leptos config from `Cargo.toml` in the working directory, as
+    /// the lab server does when started from the workspace root.
+    async fn boot_from_workspace_root() -> (
+        AppState,
+        Backend,
+        Arc<lepton_auth::services::LeptonAuthServices>,
+        uf_lepton_delivery_boot::DeliveryBoot,
+    ) {
+        std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))
+            .expect("workspace root");
+        boot_platform().await.expect("boot")
+    }
+
     async fn seed_profile(system: &Valence, display_name: &str) -> String {
         let now = chrono::Utc::now();
         let user = User::new(
@@ -592,7 +605,7 @@ mod tests {
 
     #[tokio::test]
     async fn backfill_resets_email_display_names_on_the_system_handle_happy() {
-        let (state, ..) = boot_platform().await.expect("boot");
+        let (state, ..) = boot_from_workspace_root().await;
         let system = system_valence(state.valence_router, &state.default_backend_key)
             .expect("system valence");
         let leaked = seed_profile(&system, "alice@example.com").await;
@@ -609,7 +622,7 @@ mod tests {
         use lepton_identity::generated::{
             ServiceUserAccount, ServiceUserAccountOwnerKind, ServiceUserAccountStatus,
         };
-        let (state, ..) = boot_platform().await.expect("boot");
+        let (state, ..) = boot_from_workspace_root().await;
         let system = system_valence(state.valence_router, &state.default_backend_key)
             .expect("system valence");
         let now = chrono::Utc::now();
@@ -652,7 +665,7 @@ mod tests {
 
     #[tokio::test]
     async fn backfill_on_a_user_handle_is_refused_sad() {
-        let (state, ..) = boot_platform().await.expect("boot");
+        let (state, ..) = boot_from_workspace_root().await;
         let system = system_valence(state.valence_router, &state.default_backend_key)
             .expect("system valence");
         seed_profile(&system, "bob@example.com").await;
