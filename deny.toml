@@ -46,6 +46,9 @@ highlight = "all"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-git = [
+    # TEMPORARY: lepton fork main (on_redirect, display-name backfill); drop with the Cargo.toml [patch].
+    "https://github.com/deathbreakfast/lepton",
+    "https://github.com/deathbreakfast/unified-field-product",
     "https://github.com/unified-field-dev/Spectra",
     "https://github.com/unified-field-dev/boson",
     "https://github.com/unified-field-dev/boson-valence-identity",

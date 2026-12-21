@@ -111,6 +111,12 @@ async fn name_person(system: &Valence, email: &str, display_name: &str) -> anyho
                 now,
                 now,
                 None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
             )
             .map_err(|e| anyhow::anyhow!("{e}"))?;
             UserProfile::create(profile, system, valence::use_!(r"**Test:** Lab host **creates a profile** with a display name for a seeded user so the person picker specs can search for them. Only the lab harness uses this."))

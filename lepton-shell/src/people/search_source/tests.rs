@@ -109,6 +109,12 @@ async fn seed(system: &Valence, p: Person<'_>) {
         now,
         now,
         None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
     )
     .expect("profile");
     UserProfile::upsert(&profile_id, profile, system, valence::use_!(r"**Test:** Fixture **User Profile** save for the people search tests so a display name can be searched. CI and developers running the suite only."))
@@ -145,6 +151,12 @@ async fn give_photo(system: &Valence, person_id: &str, display_name: &str, statu
         now,
         now,
         Some(RecordId::new("profile_photo", photo_id.as_str())),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
     )
     .expect("profile");
     UserProfile::upsert(&profile_id, profile, system, valence::use_!(r"**Test:** Fixture **User Profile** save for the people search tests pointing the profile at its fixture photo. CI and developers running the suite only."))
@@ -367,6 +379,12 @@ async fn no_photo_or_a_missing_photo_record_gives_no_url_sad() {
         now,
         now,
         Some(RecordId::new("profile_photo", "gone")),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
     )
     .expect("profile");
     UserProfile::upsert(&format!("profile{GRACE}"), profile, &system, valence::use_!(r"**Test:** Fixture **User Profile** save for the people search tests pointing at a photo that doesn't exist. CI and developers running the suite only."))
@@ -576,7 +594,14 @@ async fn own_disabled_or_unverified_account_is_left_out() {
 }
 
 #[tokio::test]
-#[ignore = "needs lepton follow-up: User.status readable by signed-in users"]
+async fn only_active_accounts_are_listed_happy() {
+    let system = three_people().await;
+    let viewer = as_user(&system, "viewer-active");
+    assert_eq!(titles(&search(&viewer, "ada", 10).await), ["Ada Lovelace"]);
+    assert_eq!(titles(&search(&viewer, "alan", 10).await), ["Alan Turing"]);
+}
+
+#[tokio::test]
 async fn another_users_disabled_account_is_left_out() {
     let system = store();
     seed(

@@ -52,6 +52,7 @@ inventory::submit! {
         repository: Some("https://github.com/unified-field-dev/lepton-uf-app"),
         crate_name: Some("lepton-app"),
         brand_seed: None,
+        kind: uf_product::routes::AppKind::WebApp,
         permission_manifest: None,
     }
 }
@@ -66,6 +67,7 @@ inventory::submit! {
         repository: Some("https://github.com/unified-field-dev/lepton-uf-app"),
         crate_name: Some("lepton-auth-app"),
         brand_seed: None,
+        kind: uf_product::routes::AppKind::WebApp,
         permission_manifest: None,
     }
 }

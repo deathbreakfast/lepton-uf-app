@@ -407,6 +407,7 @@ pub async fn boot_platform() -> anyhow::Result<(
     crate::service_users::boot_service_users(&system)
         .await
         .context("service user gate and lab groups")?;
+    backfill_display_names(&system).await?;
     // The Playwright origin. A lane runner sets it per lane.
     let public_base_url = lab_env("UF_PUBLIC_BASE_URL", "http://localhost:3140");
     let delivery = uf_lepton_delivery_boot::install_delivery(
@@ -444,6 +445,23 @@ pub async fn boot_platform() -> anyhow::Result<(
     Ok((state, auth_backend, auth_services, delivery))
 }
 
+/// Reset public display names that hold an email address, once at startup.
+///
+/// Only a System handle may rewrite other users' profiles, so this runs on the boot handle.
+///
+/// # Errors
+///
+/// Returns when the backfill query or an update fails.
+async fn backfill_display_names(system: &Valence) -> anyhow::Result<()> {
+    let reset = lepton_identity::profiles::backfill_email_display_names(system)
+        .await
+        .context("backfill email display names")?;
+    if reset > 0 {
+        tracing::info!(reset, "reset email display names at startup");
+    }
+    Ok(())
+}
+
 /// System Valence for seed / bootstrap.
 pub fn system_valence(
     router: Arc<DatabaseRouter>,
@@ -460,8 +478,116 @@ pub fn system_valence(
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)] // test fixtures fail loudly
 mod tests {
     use super::*;
+    use lepton_identity::generated::{User, UserProfile, UserStatus, UserUserType};
+    use lepton_identity::profiles::DEFAULT_DISPLAY_NAME;
+    use valence::Model;
+
+    /// `boot_platform` reads the Leptos config from `Cargo.toml` in the working directory, as
+    /// the lab server does when started from the workspace root.
+    async fn boot_from_workspace_root() -> (
+        AppState,
+        Backend,
+        Arc<lepton_auth::services::LeptonAuthServices>,
+        uf_lepton_delivery_boot::DeliveryBoot,
+    ) {
+        std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))
+            .expect("workspace root");
+        boot_platform().await.expect("boot")
+    }
+
+    async fn seed_profile(system: &Valence, display_name: &str) -> String {
+        let now = chrono::Utc::now();
+        let user = User::new(
+            Some(UserUserType::Person),
+            None,
+            Some(UserStatus::Active),
+            None,
+            None,
+            None,
+            None,
+            None,
+            now,
+            now,
+        )
+        .expect("user");
+        let user = User::create(
+            user,
+            system,
+            valence::use_!(r"**Test:** the boot backfill test seeds a **user** to own a profile."),
+        )
+        .await
+        .expect("create user");
+        let profile = UserProfile::new(
+            user.id().cloned().expect("user id"),
+            "Legal Name".to_string(),
+            display_name.to_string(),
+            now,
+            now,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .expect("profile");
+        let profile = UserProfile::create(
+            profile,
+            system,
+            valence::use_!(
+                r"**Test:** the boot backfill test seeds a **profile** with a chosen display name."
+            ),
+        )
+        .await
+        .expect("create profile");
+        valence::extract_id_from_record(profile.id().expect("profile id")).expect("bare id")
+    }
+
+    async fn display_name(system: &Valence, profile: &str) -> String {
+        UserProfile::get(
+            profile,
+            system,
+            valence::use_!(
+                r"**Test:** the boot backfill test **reloads a profile** to check its display name."
+            ),
+        )
+        .await
+        .expect("get profile")
+        .expect("profile row")
+        .display_name()
+        .clone()
+    }
+
+    #[tokio::test]
+    async fn backfill_resets_email_display_names_on_the_system_handle_happy() {
+        let (state, ..) = boot_from_workspace_root().await;
+        let system = system_valence(state.valence_router, &state.default_backend_key)
+            .expect("system valence");
+        let leaked = seed_profile(&system, "alice@example.com").await;
+        let chosen = seed_profile(&system, "Pat").await;
+
+        backfill_display_names(&system).await.expect("backfill");
+
+        assert_eq!(display_name(&system, &leaked).await, DEFAULT_DISPLAY_NAME);
+        assert_eq!(display_name(&system, &chosen).await, "Pat");
+    }
+
+    #[tokio::test]
+    async fn backfill_on_a_user_handle_is_refused_sad() {
+        let (state, ..) = boot_from_workspace_root().await;
+        let system = system_valence(state.valence_router, &state.default_backend_key)
+            .expect("system valence");
+        seed_profile(&system, "bob@example.com").await;
+        let user = system.with_actor(Actor::User {
+            user_id: "someone-else".to_string(),
+        });
+
+        assert!(backfill_display_names(&user).await.is_err());
+    }
 
     async fn backend_with_handles() -> TolerantMemBackend {
         let backend = TolerantMemBackend::new();
