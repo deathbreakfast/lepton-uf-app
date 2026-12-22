@@ -1046,6 +1046,8 @@ test.describe("pw-su-delete-tokens", () => {
     await expect(page.getByTestId("timestamp-card-utc").first()).toBeVisible();
     await expect(page.getByTestId("timestamp-card-utc").first()).toContainText("UTC");
     await page.mouse.move(0, 0);
+    // The hover card fades out; don't open the dialog (or run axe) while it lingers.
+    await expect(page.getByTestId("timestamp-card-utc")).toHaveCount(0);
 
     await usedRow.getByTestId("service-user-detail-token-rotate").getByRole("button").click();
     const dialog = page.getByRole("dialog");
