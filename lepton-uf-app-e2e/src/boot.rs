@@ -397,6 +397,9 @@ pub async fn boot_platform() -> anyhow::Result<(
     // Gauge permissions, then delivery settings, under the System Valence the host booted with.
     gauge::touch_schema_inventory();
     let system = system_valence(Arc::clone(&valence_router), &default_backend_key)?;
+    // A queued delete (service user Delete) writes a `valence_deletion_run` row. A full host
+    // gets that schema from valence-platform; the lab registers the stand-in before the sync.
+    valence::deletion::register_deletion_run_schema_for_tests();
     system
         .sync_typed_tables_from_registry()
         .await
