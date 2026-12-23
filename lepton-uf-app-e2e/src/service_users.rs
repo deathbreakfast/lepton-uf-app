@@ -502,8 +502,9 @@ impl ServiceUserAccessBackend for LabServiceUserAccess {
 pub async fn boot_service_users(system: &Valence) -> anyhow::Result<()> {
     use gauge::manifest_sync::{PermissionDomainInput, PermissionInput, PermissionManifestInput};
 
-    // Lab only: Delete needs a dispatcher. Nothing purges deleted rows here; Lepton keeps
-    // them hidden from reads.
+    // Lab only: Delete needs a dispatcher and a deletion-run schema (a host gets the schema from
+    // valence-platform). Nothing purges deleted rows here; Lepton keeps them hidden from reads.
+    valence::deletion::register_deletion_run_schema_for_tests();
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
     gauge::super_user::ensure_super_user_group(system).await?;
     let _stats = gauge::service_users::seed_service_user_permissions(system).await?;

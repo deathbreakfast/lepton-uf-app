@@ -1046,6 +1046,21 @@ test.describe("pw-su-delete-tokens", () => {
     await expect(page.getByTestId("timestamp-card-utc").first()).toBeVisible();
     await expect(page.getByTestId("timestamp-card-utc").first()).toContainText("UTC");
     await page.mouse.move(0, 0);
+    // The hover card stays in the DOM and fades out; don't open the dialog (or run axe)
+    // while it is still painted.
+    await expect
+      .poll(() =>
+        page.getByTestId("timestamp-card-utc").first().evaluate((el) => {
+          for (let n: Element | null = el; n; n = n.parentElement) {
+            const style = getComputedStyle(n);
+            if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") {
+              return true;
+            }
+          }
+          return false;
+        }),
+      )
+      .toBe(true);
 
     await usedRow.getByTestId("service-user-detail-token-rotate").getByRole("button").click();
     const dialog = page.getByRole("dialog");
