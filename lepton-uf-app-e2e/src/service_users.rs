@@ -8,8 +8,9 @@
 //! person's Valence. Gauge can't yet list a service user's groups and permissions, so the
 //! detail page reads a memory copy of what was granted here or seeded by a test.
 //!
-//! Boot also registers a no-op Valence deletion dispatcher, so Delete works: the deleted
-//! service user stays hidden from reads and nothing purges it.
+//! Boot also registers a no-op Valence deletion dispatcher and a stand-in deletion run
+//! schema, so Delete works: the deleted service user stays hidden from reads and nothing
+//! purges it.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
