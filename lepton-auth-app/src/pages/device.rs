@@ -18,11 +18,12 @@ use uf_product::components::{
 };
 use uf_product::primitives::*;
 
-use crate::pages::AuthPageShell;
+use lepton_app::service_users::{ServiceUserCreatorsRequestPort, SERVICE_USER_CREATORS_GROUP};
+use uf_product::permissions::{
+    PermissionRequestDialog, PermissionRequestTarget, RequestSentNotice,
+};
 
-/// Where Request access sends someone who can't create service users. Gauge serves this
-/// page on every Unified Field host and opens its request dialog from `request=1`.
-const REQUEST_CREATORS_PATH: &str = "/permission/groups?name=Service%20user%20creators&request=1";
+use crate::pages::AuthPageShell;
 
 /// One API a token can call.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -952,6 +953,8 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
                         </div>
                     }.into_any()
                 } else {
+                    let request_open = RwSignal::new(false);
+                    let request_sent = RwSignal::new(false);
                     view! {
                         <div data-testid="device-no-service-user">
                             <EmptyState
@@ -961,10 +964,28 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
                             >
                                 <EmptyStateCallToAction slot:call_to_action>
                                     <div data-testid="device-request-access">
-                                        <Link href=REQUEST_CREATORS_PATH.to_string()>"Request access"</Link>
+                                        {move || if request_sent.get() {
+                                            view! { <RequestSentNotice /> }.into_any()
+                                        } else {
+                                            view! {
+                                                <Button on_click=Callback::new(move |_| request_open.set(true))>
+                                                    "Request access"
+                                                </Button>
+                                            }.into_any()
+                                        }}
                                     </div>
                                 </EmptyStateCallToAction>
                             </EmptyState>
+                            <PermissionRequestDialog
+                                open=request_open
+                                port=std::sync::Arc::new(ServiceUserCreatorsRequestPort)
+                                target=PermissionRequestTarget::group(
+                                    SERVICE_USER_CREATORS_GROUP,
+                                    SERVICE_USER_CREATORS_GROUP,
+                                )
+                                require_reason=true
+                                on_sent=Callback::new(move |()| request_sent.set(true))
+                            />
                         </div>
                     }.into_any()
                 }}
@@ -1232,5 +1253,19 @@ mod render_tests {
                 || html.contains("(can't use now)")
         );
         assert!(html.contains("device-pick-new"));
+    }
+
+    #[test]
+    fn no_service_user_and_cant_create_offers_a_request_button() {
+        let mut none = request(Vec::new());
+        none.can_create = false;
+        let html = Owner::new().with(|| {
+            let stage = RwSignal::new(Stage::Enter);
+            view! { <Confirm request=none stage=stage /> }.to_html()
+        });
+        assert!(html.contains("device-no-service-user"), "{html}");
+        assert!(html.contains("Request access"), "{html}");
+        assert!(!html.contains("/permission/groups"), "{html}");
+        assert!(!html.contains("permission-request-sent"), "{html}");
     }
 }

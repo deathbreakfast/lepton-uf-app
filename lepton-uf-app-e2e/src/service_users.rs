@@ -293,6 +293,56 @@ impl ServiceUserAccessBackend for LabServiceUserAccess {
         CHOICES
     }
 
+    async fn create_permission_request(
+        &self,
+        v: &Valence,
+        group_name: &str,
+        reason: &str,
+        for_handle: Option<&str>,
+    ) -> Result<(), ServiceUserAccessError> {
+        use gauge::service::GaugeServiceError;
+        use gauge::types::{PermissionRequestCreateInput, PermissionRequestTargetKind};
+
+        // The lab seeds one requestable group; a real host resolves the name its own way.
+        if group_name != lepton_app::service_users::SERVICE_USER_CREATORS_GROUP {
+            return Err(ServiceUserAccessError::Store {
+                reason_class: "unknown_group",
+            });
+        }
+        let input = PermissionRequestCreateInput {
+            target_kind: PermissionRequestTargetKind::Group,
+            target_id: gauge::service_users::SERVICE_USER_CREATORS_GROUP_ID.to_string(),
+            reason: reason.to_string(),
+            on_behalf_of: for_handle.map(str::to_string),
+        };
+        match gauge::service::create_permission_request(input, v).await {
+            Ok(_) => Ok(()),
+            Err(e) => Err(match e.downcast_ref::<GaugeServiceError>() {
+                Some(GaugeServiceError::Validation { message })
+                    if message.contains("already a member") =>
+                {
+                    ServiceUserAccessError::AlreadyHasAccess
+                }
+                Some(GaugeServiceError::Validation { message })
+                    if message.contains("already pending") =>
+                {
+                    ServiceUserAccessError::AlreadyRequested
+                }
+                Some(GaugeServiceError::Validation { message })
+                    if message.starts_with("Reason") =>
+                {
+                    ServiceUserAccessError::InvalidReason
+                }
+                _ => {
+                    tracing::warn!(target: "lepton_uf_app_e2e.service_users", op = "create_permission_request", "gauge refused the access request");
+                    ServiceUserAccessError::Store {
+                        reason_class: "gauge",
+                    }
+                }
+            }),
+        }
+    }
+
     fn request_access_url(&self, group_name: &str, for_handle: Option<&str>) -> Option<String> {
         Some(lepton_app::service_users::request_access_path(
             group_name, for_handle,

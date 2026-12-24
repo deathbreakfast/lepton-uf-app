@@ -160,6 +160,12 @@ pub enum ServiceUserAccessError {
     },
     /// The token doesn't exist, or it was already revoked.
     TokenNotFound,
+    /// The caller already has what the access request asks for.
+    AlreadyHasAccess,
+    /// The caller already has a pending request for the same access.
+    AlreadyRequested,
+    /// The access request's reason is empty or too long.
+    InvalidReason,
     /// Storage or lookup failure; `reason_class` names the cause.
     Store {
         /// Safe, low-cardinality cause.
@@ -182,6 +188,9 @@ impl ServiceUserAccessError {
             Self::UnknownChoice => "unknown_choice",
             Self::NotGrantable { .. } => "not_grantable",
             Self::TokenNotFound => "token_not_found",
+            Self::AlreadyHasAccess => "already_has_access",
+            Self::AlreadyRequested => "already_requested",
+            Self::InvalidReason => "reason",
             Self::Store { .. } => "store",
         }
     }
@@ -405,6 +414,30 @@ pub trait ServiceUserAccessBackend: Send + Sync {
         group_id: &str,
     ) -> Result<(), ServiceUserAccessError> {
         let _ = (v, service_user, group_id);
+        Err(ServiceUserAccessError::NotConfigured)
+    }
+
+    /// Ask the owners of `group_name` to add the signed-in person, or the service
+    /// user `for_handle`, to it.
+    ///
+    /// Gauge stores the request and notifies the group's owners. The default is
+    /// [`ServiceUserAccessError::NotConfigured`], for a host without a permissions
+    /// backend.
+    ///
+    /// # Errors
+    ///
+    /// [`ServiceUserAccessError::AlreadyHasAccess`] when the person is already in the
+    /// group, [`ServiceUserAccessError::AlreadyRequested`] when they already have a pending
+    /// request for it, [`ServiceUserAccessError::InvalidReason`] for an empty or overlong
+    /// reason, [`ServiceUserAccessError::Store`] otherwise.
+    async fn create_permission_request(
+        &self,
+        v: &Valence,
+        group_name: &str,
+        reason: &str,
+        for_handle: Option<&str>,
+    ) -> Result<(), ServiceUserAccessError> {
+        let _ = (v, group_name, reason, for_handle);
         Err(ServiceUserAccessError::NotConfigured)
     }
 
