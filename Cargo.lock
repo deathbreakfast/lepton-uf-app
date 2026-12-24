@@ -2566,6 +2566,7 @@ dependencies = [
  "leptos_router",
  "orbital-core-components",
  "orbital-macros",
+ "orbital-theme",
  "password-hash",
  "rand_core 0.6.4",
  "serde",

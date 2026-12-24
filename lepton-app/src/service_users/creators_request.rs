@@ -83,7 +83,7 @@ mod tests {
             creators_request_error("error: reason_class=already_has_access").contains("already in")
         );
         assert!(creators_request_error("reason_class=already_requested").contains("already asked"));
-        assert!(creators_request_error("reason_class=reason").contains("Say why"));
+        assert!(creators_request_error("reason_class=reason").contains("Say briefly why"));
         assert!(creators_request_error("reason_class=not_configured").contains("can't take"));
         assert_eq!(
             creators_request_error("reason_class=store: db exploded"),

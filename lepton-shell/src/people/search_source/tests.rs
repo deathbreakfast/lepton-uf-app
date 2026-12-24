@@ -32,7 +32,10 @@ const ALAN: &str = "alan0003cccc";
 
 fn setup() {
     static ONCE: Once = Once::new();
-    ONCE.call_once(valence::deletion::register_noop_deletion_dispatcher_for_tests);
+    ONCE.call_once(|| {
+        valence::deletion::register_noop_deletion_dispatcher_for_tests();
+        valence::deletion::register_deletion_run_schema_for_tests();
+    });
 }
 
 /// A fresh in-memory store acting as System; every call is an isolated store.

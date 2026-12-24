@@ -1261,7 +1261,13 @@ mod render_tests {
         none.can_create = false;
         let html = Owner::new().with(|| {
             let stage = RwSignal::new(Stage::Enter);
-            view! { <Confirm request=none stage=stage /> }.to_html()
+            // The request dialog's portal reads Orbital's theme, which the host shell provides.
+            view! {
+                <orbital_theme::OrbitalThemeProvider>
+                    <Confirm request=none stage=stage />
+                </orbital_theme::OrbitalThemeProvider>
+            }
+            .to_html()
         });
         assert!(html.contains("device-no-service-user"), "{html}");
         assert!(html.contains("Request access"), "{html}");

@@ -51,6 +51,7 @@ fn setup() {
     ONCE.call_once(|| {
         install_service_user_gate(Arc::new(PrefixGate)).expect("first gate install");
         valence::deletion::register_noop_deletion_dispatcher_for_tests();
+        valence::deletion::register_deletion_run_schema_for_tests();
     });
 }
 
