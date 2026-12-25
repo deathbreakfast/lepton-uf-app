@@ -318,13 +318,70 @@ test.describe("pw-devices", () => {
     await openConfirm(page, userCode);
     const empty = page.getByTestId("device-no-service-user");
     await expect(empty).toContainText("Devices sign in as one of your service users");
-    await expect(empty.getByRole("link", { name: "Request access" })).toHaveAttribute(
-      "href",
-      /\/permission\/groups\?name=Service%20user%20creators&request=1/,
-    );
+    await expect(empty.getByRole("link", { name: "Request access" })).toHaveCount(0);
     await expect(page.getByTestId("device-fact-code")).toHaveCount(0);
     await expect(page.getByTestId("device-allow").getByRole("button")).toBeDisabled();
     await expect(page.getByTestId("device-deny").getByRole("button")).toBeDisabled();
+  });
+
+  test("pw-device-request-creators-in-place-happy", async ({ page, request, auth }) => {
+    // Lucas can't create a service user, so he asks for Service user creators from the
+    // device page without leaving it.
+    await auth.signIn({ email: uniqueEmail("devreq"), password: PASSWORD, referer: "/user/account-settings" });
+    const { userCode } = await startDevice(request, `dev-${Date.now()}`);
+    await openConfirm(page, userCode);
+    const cta = page.getByTestId("device-request-access");
+    await cta.getByRole("button", { name: "Request access" }).click();
+    await expect(page.getByTestId("permission-request-fields")).toBeVisible();
+    await expect(page.getByTestId("permission-request-target")).toContainText("Group");
+    await expect(page.getByTestId("permission-request-target").locator("input")).toHaveValue(
+      "Service user creators",
+    );
+    await expect(page.getByTestId("permission-request-for")).toHaveCount(0);
+
+    // The reason is required: Gauge refuses a request without one.
+    await page.getByTestId("permission-request-send").click();
+    await expect(page.getByTestId("permission-request-error")).toContainText(
+      "Add a reason so the owners can decide.",
+    );
+    await expect(page.getByTestId("permission-request-fields")).toBeVisible();
+
+    await page
+      .getByTestId("permission-request-reason")
+      .locator("textarea")
+      .fill("Signing in the uf CLI on my laptop");
+    await page.getByTestId("permission-request-send").click();
+    await expect(page.getByTestId("permission-request-fields")).toBeHidden();
+    const sent = cta.getByTestId("permission-request-sent");
+    await expect(sent).toContainText("Request sent");
+    await expect(sent).toContainText("Sent just now");
+    await expect(cta.getByRole("button", { name: "Request access" })).toHaveCount(0);
+    await expect(page.getByTestId("device-allow").getByRole("button")).toBeDisabled();
+  });
+
+  test("pw-device-request-creators-twice-sad", async ({ page, request, auth }) => {
+    // A second request while the first is pending stays in the dialog with a plain line.
+    await auth.signIn({ email: uniqueEmail("devreq2"), password: PASSWORD, referer: "/user/account-settings" });
+    const send = async () => {
+      const { userCode } = await startDevice(request, `dev-${Date.now()}`);
+      await openConfirm(page, userCode);
+      await page
+        .getByTestId("device-request-access")
+        .getByRole("button", { name: "Request access" })
+        .click();
+      await page
+        .getByTestId("permission-request-reason")
+        .locator("textarea")
+        .fill("Signing in the uf CLI");
+      await page.getByTestId("permission-request-send").click();
+    };
+    await send();
+    await expect(page.getByTestId("permission-request-sent")).toContainText("Request sent");
+
+    await send();
+    await expect(page.getByTestId("permission-request-error")).toContainText("You already asked");
+    await expect(page.getByTestId("permission-request-fields")).toBeVisible();
+    await expect(page.getByTestId("permission-request-sent")).toHaveCount(0);
   });
 
   test("pw-devices-settings-page-happy", async ({ page, request, auth }) => {

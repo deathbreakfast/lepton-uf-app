@@ -22,6 +22,7 @@
 
 mod change_access;
 mod create;
+mod creators_request;
 mod detail;
 pub(crate) mod devices;
 mod error;
@@ -36,6 +37,9 @@ pub(crate) mod token;
 pub(crate) mod types;
 
 pub use create::CreateServiceUserPage;
+pub use creators_request::{
+    creators_request_error, request_service_user_creators_access, ServiceUserCreatorsRequestPort,
+};
 pub use detail::{
     delete_service_user, get_service_user_detail, pause_service_user,
     remove_service_user_from_group, resume_service_user, revoke_service_user_token,

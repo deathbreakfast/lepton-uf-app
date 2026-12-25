@@ -67,7 +67,10 @@ Do not interrupt the end-to-end run. It stops on its own when Playwright finishe
 
 `end2end/run-lanes.sh` builds once with the same `cargo leptos build` line as
 CI, starts one host per lane, and runs each lane's test list on its own host.
-It needs Docker, because every lane gets its own Mailpit. The default is
+Every lane gets its own Mailpit. `lanes.conf` uses the first that works: a
+sidecar already listening on the lane's port, a `mailpit` binary (`MAILPIT_BIN`
+or on `PATH`), Docker, or a pinned release it downloads once into
+`~/.cache/uf-lanes/`. The default is
 8 lanes; `LANES=n` changes it, but the committed lists in `end2end/lanes/` are
 packed for 8, and any other count falls back to Playwright's `--shard`.
 

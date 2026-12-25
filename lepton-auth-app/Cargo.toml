@@ -42,10 +42,14 @@ uf-product-macros = { workspace = true }
 lepton-auth = { workspace = true, default-features = false }
 lepton-auth-ui = { workspace = true, default-features = false }
 lepton-shell = { workspace = true, default-features = false }
+lepton-app = { workspace = true, default-features = false }
 lepton-identity = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
 orbital-core-components = { workspace = true }
 orbital-macros = { workspace = true }
+
+[dev-dependencies]
+orbital-theme = { workspace = true }
 
 [lints]
 workspace = true
@@ -60,7 +64,8 @@ hydrate = [
     "uf-integrations/hydrate",
     "lepton-auth/hydrate",
     "lepton-auth-ui/hydrate",
-    "lepton-shell/hydrate"]
+    "lepton-shell/hydrate",
+    "lepton-app/hydrate"]
 ssr = [
     "leptos/ssr",
     "leptos_meta/ssr",
@@ -86,7 +91,8 @@ ssr = [
     "lepton-auth/ssr",
     "lepton-auth/totp",
     "lepton-auth-ui/ssr",
-    "lepton-shell/ssr"]
+    "lepton-shell/ssr",
+    "lepton-app/ssr"]
 
 [package.metadata.turf]
 minify = true
