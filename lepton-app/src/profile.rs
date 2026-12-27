@@ -68,25 +68,34 @@ pub fn validate_contact_email(value: &str) -> Result<Option<String>, &'static st
     }
 }
 
-/// Validate a contact phone number (7 to 15 digits, optional leading `+`, common separators).
+/// Validate a contact phone number and normalize it to E.164 (`+15550100162`).
 ///
-/// Returns the trimmed value, or `Ok(None)` for an empty value.
+/// Spaces, dashes, dots and parentheses are dropped. The number must start with `+` and
+/// the country code, with 7 to 15 digits in all. Returns `Ok(None)` for an empty value.
 ///
 /// # Errors
 ///
 /// Returns the plain message to show next to the field when the number is malformed.
 pub fn validate_contact_phone(value: &str) -> Result<Option<String>, &'static str> {
-    const MSG: &str = "Enter a phone number with 7 to 15 digits.";
+    const MSG: &str =
+        "Enter a phone number with 7 to 15 digits, starting with + and the country code.";
     let v = value.trim();
     if v.is_empty() {
         return Ok(None);
     }
-    let digits = v.chars().filter(char::is_ascii_digit).count();
-    let chars_ok = v.chars().enumerate().all(|(i, c)| {
-        c.is_ascii_digit() || matches!(c, ' ' | '-' | '(' | ')' | '.') || (i == 0 && c == '+')
-    });
-    if chars_ok && (7..=15).contains(&digits) {
-        Ok(Some(v.to_string()))
+    let Some(rest) = v.strip_prefix('+') else {
+        return Err(MSG);
+    };
+    let mut digits = String::new();
+    for c in rest.chars() {
+        match c {
+            '0'..='9' => digits.push(c),
+            ' ' | '-' | '(' | ')' | '.' => {}
+            _ => return Err(MSG),
+        }
+    }
+    if (7..=15).contains(&digits.len()) && !digits.starts_with('0') {
+        Ok(Some(format!("+{digits}")))
     } else {
         Err(MSG)
     }
@@ -639,14 +648,20 @@ mod tests {
     fn contact_phone_accepts_formats_happy() {
         assert_eq!(
             validate_contact_phone("+1 (555) 010-0162"),
-            Ok(Some("+1 (555) 010-0162".into()))
+            Ok(Some("+15550100162".into()))
         );
         assert_eq!(validate_contact_phone(""), Ok(None));
     }
 
     #[test]
     fn contact_phone_rejects_bad_sad() {
-        for bad in ["12345", "1234567890123456", "555-abc-0162", "1+5550100"] {
+        for bad in [
+            "12345",
+            "+1234567890123456",
+            "+555-abc-0162",
+            "5550100162",
+            "+0155501001",
+        ] {
             assert!(validate_contact_phone(bad).is_err(), "{bad}");
         }
     }

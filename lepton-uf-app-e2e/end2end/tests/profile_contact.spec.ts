@@ -58,7 +58,7 @@ test.describe("pw-profile-contact", () => {
 
     await input(page, "email").fill("grace@example.com");
     await share(page, "email").selectOption("signed_in");
-    await input(page, "phone").fill("(555) 010-0162");
+    await input(page, "phone").fill("+1 (555) 010-0162");
     await share(page, "phone").selectOption("signed_in");
     await input(page, "chat").fill("@grace on Matrix");
     await share(page, "chat").selectOption("signed_in");
@@ -69,7 +69,7 @@ test.describe("pw-profile-contact", () => {
 
     await reloadProfile(page);
     await expect(input(page, "email")).toHaveValue("grace@example.com");
-    await expect(input(page, "phone")).toHaveValue("(555) 010-0162");
+    await expect(input(page, "phone")).toHaveValue("+15550100162");
     await expect(input(page, "chat")).toHaveValue("@grace on Matrix");
     for (const key of ["email", "phone", "chat"]) {
       await expect(share(page, key)).toHaveValue("signed_in");
@@ -101,7 +101,7 @@ test.describe("pw-profile-contact", () => {
     );
 
     await input(page, "email").fill("");
-    await input(page, "phone").fill("123");
+    await input(page, "phone").fill("555 010 0162");
     await clickTestId(page, "profile-contact-save");
     await expect(page.getByTestId("profile-contact-error")).toContainText(
       /7 to 15 digits/i,
