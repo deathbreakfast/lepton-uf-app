@@ -54,6 +54,7 @@ inventory::submit! {
         brand_seed: None,
         kind: uf_product::routes::AppKind::WebApp,
         permission_manifest: None,
+        route_permission: None,
     }
 }
 
@@ -69,6 +70,7 @@ inventory::submit! {
         brand_seed: None,
         kind: uf_product::routes::AppKind::WebApp,
         permission_manifest: None,
+        route_permission: None,
     }
 }
 
