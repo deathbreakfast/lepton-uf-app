@@ -1,22 +1,20 @@
 //! [`PersonPicker`]: one typeahead for people, teams and service users.
 
 use std::cell::RefCell;
-use std::time::Duration;
 
 use leptos::prelude::*;
 use orbital_core_components::{ChipSelector, ChipSelectorMode, ChipSelectorVariant};
 use orbital_primitives::{Field, Flex, FlexGap};
 use uf_product::components::Caption1;
+use uf_product::picker_listing::debounced_search;
 
 use super::listing::{build_listing, Listing, ListingInput};
 use super::rows::{chip_groups, picked_options};
 use super::server::search_people;
-use super::types::{is_searchable, PickedPrincipal, PickerGroup, PrincipalKind};
+use super::types::{PickedPrincipal, PickerGroup, PrincipalKind, MIN_QUERY_CHARS};
 
 /// Rows a search asks for per kind.
 const SEARCH_LIMIT: u32 = 20;
-/// Wait after the last keystroke before searching.
-const DEBOUNCE: Duration = Duration::from_millis(200);
 /// Recent picks kept for the empty box.
 const MAX_RECENTS: usize = 5;
 /// Rows remembered from earlier listings, so a pick still resolves after the list moved on.
@@ -86,61 +84,23 @@ fn resolve_keys(
         .collect()
 }
 
-/// Server answers for the query, keyed by the query they answer.
-type Answers = RwSignal<Option<(String, Vec<PickedPrincipal>)>>;
+/// What one search came back with: the rows, or the message to show for a failure.
+#[derive(Debug, Default, Clone, PartialEq)]
+struct Found {
+    rows: Vec<PickedPrincipal>,
+    error: Option<String>,
+}
 
-/// Searches 200 ms after `query` stops changing, once it has two characters and `kinds`
-/// isn't empty. Stale answers are dropped.
-fn debounced_search(
-    query: RwSignal<String>,
-    kinds: StoredValue<Vec<PrincipalKind>>,
-) -> (Answers, RwSignal<Option<String>>) {
-    let results: Answers = RwSignal::new(None);
-    let search_error = RwSignal::new(None::<String>);
-    let generation = StoredValue::new(0_u64);
-    Effect::new(move |_| {
-        let q = query.get();
-        generation.update_value(|g| *g += 1);
-        let current = generation.get_value();
-        search_error.set(None);
-        // No searched kind means nothing to ask the server; the listing shows only the
-        // caller's groups.
-        if !is_searchable(&q) || kinds.with_value(Vec::is_empty) {
-            results.set(None);
-            return;
-        }
-        let q = q.trim().to_string();
-        // The timer fires outside any owner; run the search under the picker's, so it
-        // stops with the picker.
-        let owner = Owner::current();
-        set_timeout(
-            move || {
-                if generation.try_get_value() != Some(current) {
-                    return;
-                }
-                let Some(owner) = owner else {
-                    return;
-                };
-                owner.with(|| {
-                    leptos::task::spawn_local_scoped(async move {
-                        let outcome =
-                            search_people(q.clone(), kinds.get_value(), SEARCH_LIMIT).await;
-                        if generation.try_get_value() != Some(current) {
-                            return;
-                        }
-                        let (rows, error) = match outcome {
-                            Ok(rows) => (rows, None),
-                            Err(e) => (Vec::new(), Some(search_error_text(&e))),
-                        };
-                        results.try_set(Some((q, rows)));
-                        search_error.try_set(error);
-                    })
-                });
-            },
-            DEBOUNCE,
-        );
-    });
-    (results, search_error)
+/// Turns a server answer into [`Found`]: a failed search keeps no rows and carries
+/// [`search_error_text`].
+fn found_from(outcome: Result<Vec<PickedPrincipal>, ServerFnError>) -> Found {
+    match outcome {
+        Ok(rows) => Found { rows, error: None },
+        Err(e) => Found {
+            rows: Vec::new(),
+            error: Some(search_error_text(&e)),
+        },
+    }
 }
 
 /// Adds the listing's pickable rows to `shown`, keeping the newest [`MAX_SHOWN`].
@@ -236,7 +196,20 @@ pub fn PersonPicker(
     let shown = StoredValue::new(Vec::<PickedPrincipal>::new());
     // The selector's keys, kept in step with `value` both ways.
     let keys = RwSignal::new(value.with_untracked(|v| keys_of(v)));
-    let (results, search_error) = debounced_search(query, kinds);
+    // No searched kind means nothing to ask the server; the listing shows only the
+    // caller's groups.
+    let min_chars = if kinds.with_value(Vec::is_empty) {
+        usize::MAX
+    } else {
+        MIN_QUERY_CHARS
+    };
+    let (results, _) = debounced_search(query, min_chars, move |q| async move {
+        Ok(found_from(
+            search_people(q, kinds.get_value(), SEARCH_LIMIT).await,
+        ))
+    });
+    let search_error =
+        Signal::derive(move || results.with(|r| r.as_ref().and_then(|(_, f)| f.error.clone())));
     Effect::new(move |_| recent.set(recent_picks()));
 
     let listing = Signal::derive(move || {
@@ -250,7 +223,7 @@ pub fn PersonPicker(
                 extra: &extra,
                 kinds,
                 query: &q,
-                results: answered.map(|(_, rows)| rows.as_slice()),
+                results: answered.map(|(_, found)| found.rows.as_slice()),
                 recents: &recents,
                 picked: &picked,
                 exclude: &exclude,
@@ -436,6 +409,23 @@ mod tests {
         assert_eq!(
             search_error_text(&e),
             "Search isn't working right now. Try again."
+        );
+    }
+
+    #[test]
+    fn found_keeps_rows_on_success_happy() {
+        let found = found_from(Ok(vec![noor()]));
+        assert_eq!(found.rows, vec![noor()]);
+        assert!(found.error.is_none());
+    }
+
+    #[test]
+    fn found_drops_rows_and_hides_transport_detail_sad() {
+        let found = found_from(Err(ServerFnError::Request("reset".into())));
+        assert_eq!(found.rows, vec![]);
+        assert_eq!(
+            found.error.as_deref(),
+            Some("Search isn't working right now. Try again.")
         );
     }
 

@@ -560,6 +560,7 @@ fn resume_request(handle: &str) -> StepUpRequest {
         description: Some(format!(
             "Enter the code from your authenticator app to resume @{handle}."
         )),
+        action: None,
         policy: StepUpPolicy::Totp,
     }
 }

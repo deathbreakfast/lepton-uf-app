@@ -97,7 +97,11 @@ export async function expectNoA11yViolations(page: Page, label: string): Promise
     Promise.all(
       document
         .getAnimations()
-        .filter((a) => a instanceof CSSTransition)
+        .filter(
+          (a) =>
+            (a instanceof CSSTransition || a instanceof CSSAnimation) &&
+            a.effect?.getComputedTiming().iterations !== Infinity,
+        )
         .map((a) => a.finished.catch(() => undefined)),
     ),
   );
