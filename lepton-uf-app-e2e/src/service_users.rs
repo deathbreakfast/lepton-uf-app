@@ -8,8 +8,9 @@
 //! person's Valence. Gauge can't yet list a service user's groups and permissions, so the
 //! detail page reads a memory copy of what was granted here or seeded by a test.
 //!
-//! Boot also registers a no-op Valence deletion dispatcher, so Delete works: the deleted
-//! service user stays hidden from reads and nothing purges it.
+//! Boot also registers a no-op Valence deletion dispatcher and a stand-in deletion run
+//! schema, so Delete works: the deleted service user stays hidden from reads and nothing
+//! purges it.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -501,8 +502,9 @@ impl ServiceUserAccessBackend for LabServiceUserAccess {
 pub async fn boot_service_users(system: &Valence) -> anyhow::Result<()> {
     use gauge::manifest_sync::{PermissionDomainInput, PermissionInput, PermissionManifestInput};
 
-    // Lab only: Delete needs a dispatcher. Nothing purges deleted rows here; Lepton keeps
-    // them hidden from reads.
+    // Lab only: Delete needs a dispatcher and a deletion-run schema (a host gets the schema from
+    // valence-platform). Nothing purges deleted rows here; Lepton keeps them hidden from reads.
+    valence::deletion::register_deletion_run_schema_for_tests();
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
     gauge::super_user::ensure_super_user_group(system).await?;
     let _stats = gauge::service_users::seed_service_user_permissions(system).await?;
