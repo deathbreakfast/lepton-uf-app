@@ -19,7 +19,11 @@ async function openProfile(page: Page) {
 }
 
 async function reloadProfile(page: Page) {
-  await page.goto("/user/profile");
+  // Warm re-nav: a cold `page.goto("/user/profile")` SSR-boots without the session.
+  await page.goto("/");
+  await waitForAppReady(page);
+  await page.getByTestId("user-avatar").click();
+  await page.getByTestId("user-menu-profile").click();
   await openProfile(page);
 }
 
