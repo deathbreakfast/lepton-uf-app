@@ -371,6 +371,132 @@ pub async fn update_my_contact(
     Ok(())
 }
 
+/// Contact card: email, phone and chat handle, each with a share setting.
+#[component]
+fn ContactCard(
+    /// Loaded profile values the inputs start from.
+    profile: ProfileData,
+    /// Save action; the card shows its success or error result.
+    action: ServerAction<UpdateMyContact>,
+) -> impl IntoView {
+    let contact_fields = [
+        (
+            "email",
+            "Email",
+            "name@example.com",
+            "contact_email",
+            profile.contact_email.clone(),
+            profile.contact_email_share.clone(),
+        ),
+        (
+            "phone",
+            "Phone",
+            "+1 555 010 0100",
+            "contact_phone",
+            profile.contact_phone.clone(),
+            profile.contact_phone_share.clone(),
+        ),
+        (
+            "chat",
+            "Chat handle",
+            "@name on your team's chat",
+            "chat_handle",
+            profile.chat_handle.clone(),
+            profile.chat_handle_share.clone(),
+        ),
+    ]
+    .into_iter()
+    .map(|(key, label, placeholder, name, value, share)| {
+        let share_name = format!("{name}_share");
+        let current = value.clone().unwrap_or_default();
+        let badge = value.map(|_| {
+            let signed_in = share == SHARE_SIGNED_IN;
+            view! {
+                <div data-testid=format!("profile-contact-{key}-badge")>
+                    <Badge
+                        appearance=BadgeAppearance::Tint
+                        size=BadgeSize::Small
+                        color=if signed_in { BadgeColor::Informative } else { BadgeColor::Subtle }
+                    >
+                        {if signed_in { "Signed-in people" } else { "Only me" }}
+                    </Badge>
+                </div>
+            }
+        });
+        let mut input_bind = InputBind::new(current);
+        input_bind.name = name.into();
+        let mut select_bind = SelectBind::new(share);
+        select_bind.name = share_name.into();
+        view! {
+            <Flex vertical=true gap=FlexGap::Small>
+                <div data-testid=format!("profile-contact-{key}")>
+                    <Field label=label>
+                        <Input
+                            bind=input_bind
+                            appearance=InputAppearance::with_placeholder(placeholder)
+                        />
+                    </Field>
+                </div>
+                <div data-testid=format!("profile-contact-{key}-share")>
+                    <Field label="Who can see it">
+                        <Select bind=select_bind>
+                            <option value=SHARE_OWNER>"Only me"</option>
+                            <option value=SHARE_SIGNED_IN>"Signed-in people"</option>
+                        </Select>
+                    </Field>
+                </div>
+                {badge}
+            </Flex>
+        }
+    })
+    .collect_view();
+
+    view! {
+        <ActionForm action=action>
+            <div data-testid="profile-contact">
+            <Card>
+                <CardContent>
+                <Flex vertical=true gap=FlexGap::Medium>
+                    <Subtitle2>"Contact"</Subtitle2>
+                    <Caption1>
+                        "Add a way for people to reach you. Each one stays private until you share it. Signed-in people means anyone signed in to this site, on any product page that shows your profile."
+                    </Caption1>
+                    {move || match action.value().get() {
+                        Some(Ok(())) => view! {
+                            <div data-testid="profile-contact-success">
+                                <MessageBar intent=MessageBarIntent::Success>
+                                    "Contact details saved."
+                                </MessageBar>
+                            </div>
+                        }.into_any(),
+                        Some(Err(e)) => view! {
+                            <div data-testid="profile-contact-error">
+                                <MessageBar intent=MessageBarIntent::Error>
+                                    {contact_error_text(&e)}
+                                </MessageBar>
+                            </div>
+                        }.into_any(),
+                        None => ().into_any(),
+                    }}
+                    {contact_fields}
+                    <Caption1>
+                        "These stay on your account until you remove them, and they're erased when you delete your account."
+                    </Caption1>
+                    <div data-testid="profile-contact-save">
+                        <Flex gap=FlexGap::Small>
+                            <Button button_type=ButtonType::Submit appearance=ButtonAppearance::Primary>
+                                "Save contact details"
+                            </Button>
+                        </Flex>
+                    </div>
+                </Flex>
+                </CardContent>
+            </Card>
+            </div>
+        </ActionForm>
+    }
+}
+
 /// Text for a failed contact save: the field's plain message, or a generic one.
 fn contact_error_text(e: &ServerFnError) -> String {
     match e {
@@ -456,57 +582,6 @@ pub fn ProfilePage() -> impl IntoView {
                                         move || pid.clone()
                                     });
 
-                                    let contact_fields = [
-                                        ("email", "Email", "name@example.com", "contact_email", profile.contact_email.clone(), profile.contact_email_share.clone()),
-                                        ("phone", "Phone", "(555) 010-0100", "contact_phone", profile.contact_phone.clone(), profile.contact_phone_share.clone()),
-                                        ("chat", "Chat handle", "@name on your team's chat", "chat_handle", profile.chat_handle.clone(), profile.chat_handle_share.clone()),
-                                    ]
-                                    .into_iter()
-                                    .map(|(key, label, placeholder, name, value, share)| {
-                                        let share_name = format!("{name}_share");
-                                        let current = value.clone().unwrap_or_default();
-                                        let badge = value.map(|_| {
-                                            let signed_in = share == SHARE_SIGNED_IN;
-                                            view! {
-                                                <div data-testid=format!("profile-contact-{key}-badge")>
-                                                    <Badge
-                                                        appearance=BadgeAppearance::Tint
-                                                        size=BadgeSize::Small
-                                                        color=if signed_in { BadgeColor::Informative } else { BadgeColor::Subtle }
-                                                    >
-                                                        {if signed_in { "Signed-in people" } else { "Only me" }}
-                                                    </Badge>
-                                                </div>
-                                            }
-                                        });
-                                        let mut input_bind = InputBind::new(current);
-                                        input_bind.name = name.into();
-                                        let mut select_bind = SelectBind::new(share);
-                                        select_bind.name = share_name.into();
-                                        view! {
-                                            <Flex vertical=true gap=FlexGap::Small>
-                                                <div data-testid=format!("profile-contact-{key}")>
-                                                    <Field label=label>
-                                                        <Input
-                                                            bind=input_bind
-                                                            appearance=InputAppearance::with_placeholder(placeholder)
-                                                        />
-                                                    </Field>
-                                                </div>
-                                                <div data-testid=format!("profile-contact-{key}-share")>
-                                                    <Field label="Who can see it">
-                                                        <Select bind=select_bind>
-                                                            <option value=SHARE_OWNER>"Only me"</option>
-                                                            <option value=SHARE_SIGNED_IN>"Signed-in people"</option>
-                                                        </Select>
-                                                    </Field>
-                                                </div>
-                                                {badge}
-                                            </Flex>
-                                        }
-                                    })
-                                    .collect_view();
-
                                     view! {
                                         <Flex vertical=true gap=FlexGap::Large>
                                             <Card>
@@ -560,48 +635,7 @@ pub fn ProfilePage() -> impl IntoView {
                                                 </Card>
                                             </ActionForm>
 
-                                            <ActionForm action=contact_action>
-                                                <div data-testid="profile-contact">
-                                                <Card>
-                                                    <CardContent>
-                                                    <Flex vertical=true gap=FlexGap::Medium>
-                                                        <Subtitle2>"Contact"</Subtitle2>
-                                                        <Caption1>
-                                                            "Add a way for people to reach you. Each one stays private until you share it. Signed-in people means anyone signed in to this site, on any product page that shows your profile."
-                                                        </Caption1>
-                                                        {move || match contact_action.value().get() {
-                                                            Some(Ok(())) => view! {
-                                                                <div data-testid="profile-contact-success">
-                                                                    <MessageBar intent=MessageBarIntent::Success>
-                                                                        "Contact details saved."
-                                                                    </MessageBar>
-                                                                </div>
-                                                            }.into_any(),
-                                                            Some(Err(e)) => view! {
-                                                                <div data-testid="profile-contact-error">
-                                                                    <MessageBar intent=MessageBarIntent::Error>
-                                                                        {contact_error_text(&e)}
-                                                                    </MessageBar>
-                                                                </div>
-                                                            }.into_any(),
-                                                            None => ().into_any(),
-                                                        }}
-                                                        {contact_fields}
-                                                        <Caption1>
-                                                            "These stay on your account until you remove them, and they're erased when you delete your account."
-                                                        </Caption1>
-                                                        <div data-testid="profile-contact-save">
-                                                            <Flex gap=FlexGap::Small>
-                                                                <Button button_type=ButtonType::Submit appearance=ButtonAppearance::Primary>
-                                                                    "Save contact details"
-                                                                </Button>
-                                                            </Flex>
-                                                        </div>
-                                                    </Flex>
-                                                    </CardContent>
-                                                </Card>
-                                                </div>
-                                            </ActionForm>
+                                            <ContactCard profile=profile.clone() action=contact_action />
                                         </Flex>
                                     }.into_any()
                                 }
