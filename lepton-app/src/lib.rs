@@ -385,8 +385,9 @@ pub use lazy_routes::{
 };
 pub use permissions::LeptonPermission;
 pub use profile::{
-    get_my_profile, update_my_profile, validate_display_name, ProfileData, ProfilePage,
-    MAX_DISPLAY_NAME_CHARS,
+    get_my_profile, update_my_contact, update_my_profile, validate_chat_handle,
+    validate_contact_email, validate_contact_phone, validate_display_name, ProfileData,
+    ProfilePage, MAX_CHAT_HANDLE_CHARS, MAX_DISPLAY_NAME_CHARS, SHARE_OWNER, SHARE_SIGNED_IN,
 };
 pub use totp_section::TotpSettingsSection;
 
