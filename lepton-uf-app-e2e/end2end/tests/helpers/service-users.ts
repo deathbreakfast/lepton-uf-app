@@ -83,6 +83,9 @@ const KNOWN_UPSTREAM_EXCLUDES = [
   ".orbital-combobox__expand-icon",
   // Stepper draws the active step as an unlabelled spinner (orbital_stepper_a11y_01).
   '[data-testid="service-user-create-stepper"] .orbital-spinner',
+  // Danger button: white on the light theme's red (#d54d30) is 4.26:1, under AA's 4.5:1
+  // (orbital_button_danger_contrast_01).
+  ".orbital-button--danger",
 ];
 
 /** Run axe (WCAG 2 A/AA) on the page and fail on any violation. */
