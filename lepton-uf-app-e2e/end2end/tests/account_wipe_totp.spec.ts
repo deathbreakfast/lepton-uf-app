@@ -26,10 +26,40 @@ async function gotoAccountSettingsWithTotp(
     timeout: 60_000,
   });
   await expect(page.getByTestId("account-wipe-form")).toBeVisible();
+  // An enrolled authenticator shows the code field.
+  await expect(
+    page.getByTestId("account-wipe-form").locator('input[name="totp_code"]'),
+  ).toBeVisible({ timeout: 30_000 });
   return totp_secret;
 }
 
 test.describe("pw-account-wipe-totp", () => {
+  test("pw-account-wipe-no-totp-happy", async ({ page, auth }) => {
+    const email = `wipe-nototp-${Date.now()}@example.com`;
+    const password = "CorrectHorseBattery1!";
+    await auth.signIn({ email, password, referer: "/user/account-settings" });
+    await expect(page).toHaveURL(/\/user\/account-settings/, {
+      timeout: 60_000,
+    });
+    await waitForAppReady(page);
+    const form = page.getByTestId("account-wipe-form");
+    await expect(form).toBeVisible({ timeout: 60_000 });
+    // No authenticator enrolled: no code field to fill.
+    await expect(page.getByText("Authenticator code", { exact: true })).toHaveCount(0);
+    await expect(form.locator('input[name="totp_code"]')).toHaveAttribute("type", "hidden");
+    // Deleting can't be undone, so the button carries Orbital's danger appearance.
+    const submit = page.getByTestId("account-wipe-submit");
+    await expect(submit).toHaveClass(/orbital-button--danger/);
+
+    await form.locator('input[name="confirm_phrase"]').fill("DELETE");
+    await form.locator('input[name="current_password"]').fill(password);
+    await clickTestId(page, "account-wipe-submit");
+
+    await expect(page).not.toHaveURL(/\/user\/account-settings/, {
+      timeout: 60_000,
+    });
+  });
+
   test("pw-account-wipe-totp-bad-code-sad", async ({ page, auth }) => {
     const email = `wipe-totp-bad-${Date.now()}@example.com`;
     const password = "CorrectHorseBattery1!";
