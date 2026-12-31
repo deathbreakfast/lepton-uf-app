@@ -800,6 +800,7 @@ fn Confirm(request: DeviceRequestView, stage: RwSignal<Stage>) -> impl IntoView 
                 description: Some(format!(
                     "Enter the code from your authenticator app to sign in {device} as @{as_handle}."
                 )),
+                action: None,
                 policy: lepton_auth_ui::StepUpPolicy::Totp,
             };
             let done = RwSignal::new(None::<DeviceApproved>);

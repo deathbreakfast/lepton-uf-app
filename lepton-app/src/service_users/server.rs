@@ -111,7 +111,7 @@ pub mod ssr {
                 ServiceUserAccountStatus::Active => ServiceUserState::Active,
                 ServiceUserAccountStatus::Suspended => ServiceUserState::Paused,
             },
-            created_on: service_user.created_at().format("%Y-%m-%d").to_string(),
+            created_on: service_user.created_at().to_rfc3339(),
         }
     }
 }

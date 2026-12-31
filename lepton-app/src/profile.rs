@@ -85,6 +85,12 @@ pub async fn get_my_profile() -> Result<ProfileData, ServerFnError> {
                 Utc::now(),
                 Utc::now(),
                 None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
             )
             .map_err(|_| profile_server_err("profile_build", "failed to build profile"))?;
 

@@ -476,6 +476,7 @@ fn create_request() -> lepton_auth_ui::StepUpRequest {
         description: Some(
             "Enter the code from your authenticator app to make a personal token.".to_string(),
         ),
+        action: None,
         policy: lepton_auth_ui::StepUpPolicy::Totp,
     }
 }

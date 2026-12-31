@@ -182,10 +182,9 @@ impl LabTokens {
     /// Lab seed: replace `service_user`'s tokens with `n` labelled ones. Even-numbered
     /// tokens were last used today; the rest never were. Returns their public ids.
     pub fn seed(&self, service_user: &str, n: usize) -> Vec<String> {
-        let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
-        let expires = (chrono::Utc::now() + chrono::Duration::days(30))
-            .format("%Y-%m-%d")
-            .to_string();
+        let now = chrono::Utc::now();
+        let today = now.to_rfc3339();
+        let expires = (now + chrono::Duration::days(30)).to_rfc3339();
         let tokens: Vec<ServiceUserTokenView> = (0..n)
             .map(|i| ServiceUserTokenView {
                 public_id: lab_public_id(),
@@ -439,7 +438,7 @@ impl ServiceUserAccessBackend for LabServiceUserAccess {
         let ttl = old
             .as_ref()
             .and_then(|t| {
-                let day = |d: &str| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok();
+                let day = |d: &str| chrono::DateTime::parse_from_rfc3339(d).ok();
                 let days = (day(&t.expires_on)? - day(&t.created_on)?).num_days();
                 TokenTtl::from_days_str(&days.to_string())
             })
@@ -504,8 +503,8 @@ impl ServiceUserAccessBackend for LabServiceUserAccess {
             ServiceUserTokenView {
                 public_id: public_id.clone(),
                 label: label.to_string(),
-                created_on: now.format("%Y-%m-%d").to_string(),
-                expires_on: expires_at.format("%Y-%m-%d").to_string(),
+                created_on: now.to_rfc3339(),
+                expires_on: expires_at.to_rfc3339(),
                 last_used_on: None,
             },
         )?;
@@ -553,8 +552,9 @@ impl ServiceUserAccessBackend for LabServiceUserAccess {
 pub async fn boot_service_users(system: &Valence) -> anyhow::Result<()> {
     use gauge::manifest_sync::{PermissionDomainInput, PermissionInput, PermissionManifestInput};
 
-    // Lab only: Delete needs a dispatcher. Nothing purges deleted rows here; Lepton keeps
-    // them hidden from reads.
+    // Lab only: Delete needs a dispatcher and a deletion-run schema (a host gets the schema from
+    // valence-platform). Nothing purges deleted rows here; Lepton keeps them hidden from reads.
+    valence::deletion::register_deletion_run_schema_for_tests();
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
     gauge::super_user::ensure_super_user_group(system).await?;
     let _stats = gauge::service_users::seed_service_user_permissions(system).await?;

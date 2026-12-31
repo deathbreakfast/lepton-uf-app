@@ -109,7 +109,8 @@ test.describe("pw-account-email-password", () => {
     ).toBeVisible({ timeout: 30_000 });
   });
 
-  test("pw-account-change-email-happy", async ({ page, auth, request }) => {
+  // @external: it reads the email out of Mailpit, a service outside the app.
+  test("pw-account-change-email-happy", { tag: "@external" }, async ({ page, auth, request }) => {
     const email = `email-ok-${Date.now()}@example.com`;
     const password = "CorrectHorseBattery1!";
     const nextEmail = `email-next-${Date.now()}@example.com`;

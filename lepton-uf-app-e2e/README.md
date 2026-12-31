@@ -51,6 +51,12 @@ docker compose -f infra/mailpit/docker-compose.yml up -d
 Delivery is synchronous. No Boson runtime is installed, so a code is readable from
 Mailpit or the sink as soon as the action returns.
 
+A spec that reads Mailpit is tagged `@external` (`test("…", { tag: "@external" }, …)`),
+today only `pw-account-change-email-happy`. The CI parity runner reports tagged
+specs in a lane of their own, so a Mailpit that didn't start shows up there instead
+of failing the suite. Tag any new spec that needs Mailpit or another outside
+service the same way.
+
 ## Run
 
 ```bash

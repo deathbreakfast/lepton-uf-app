@@ -99,7 +99,6 @@ pub mod ssr {
 
     use super::{ServiceUserTokenRow, TokenKind};
     use crate::service_users::server::ssr::service_user_err;
-    use crate::tokens::display_day;
     use crate::tokens::ssr::{row_id, scope_keys};
 
     /// The service user's tokens that still work, newest first, each with its kind, and the
@@ -125,7 +124,7 @@ pub mod ssr {
             .iter()
             .filter_map(|r| r.last_used_at())
             .max()
-            .map(display_day);
+            .map(|d| d.to_rfc3339());
         let mut live: Vec<_> = rows
             .iter()
             .filter(|r| r.revoked_at().is_none() && *r.expires_at() > now)
@@ -146,9 +145,9 @@ pub mod ssr {
                         label: r.label().clone(),
                         kind,
                         scopes: scope_keys(r.scopes()),
-                        created_on: display_day(r.created_at()),
-                        expires_on: display_day(r.expires_at()),
-                        last_used_on: r.last_used_at().map(display_day),
+                        created_on: r.created_at().to_rfc3339(),
+                        expires_on: r.expires_at().to_rfc3339(),
+                        last_used_on: r.last_used_at().map(|d| d.to_rfc3339()),
                     },
                 )
             })
@@ -339,7 +338,7 @@ pub fn minted_view(
     MintedTokenView {
         public_id,
         secret: super::types::RevealOnce::new(secret),
-        expires_on: crate::tokens::display_day(expires_at),
+        expires_on: expires_at.to_rfc3339(),
         can_do: crate::tokens::scope_sentence(&scopes),
         scopes,
         setup,
@@ -352,6 +351,7 @@ fn mint_request(handle: &str) -> lepton_auth_ui::StepUpRequest {
         description: Some(format!(
             "Enter the code from your authenticator app to make a token for @{handle}."
         )),
+        action: None,
         policy: lepton_auth_ui::StepUpPolicy::Totp,
     }
 }

@@ -69,8 +69,8 @@
 //! first specific `referer` query value with [`lepton_shell::retain_frozen_post_auth_referer`]
 //! so WASM remounts onto `/auth/signin` cannot drop the gated return path. On auth success
 //! it calls `trigger_refresh` so `/user/*` gates see the authenticated session, then
-//! [`lepton_shell::use_return_after_signin`] takes you back to the frozen referer (query
-//! included) if the server landed on `/welcome` or on confirm-account without it.
+//! the dialog's `on_redirect` ([`lepton_shell::signin_landing`]) takes you back to the frozen
+//! referer (query included) if the server's landing is `/welcome` or confirm-account without it.
 //!
 //! **Prerequisites:** `lepton-shell` on the SSR graph; session context from `uf_product`.
 //!

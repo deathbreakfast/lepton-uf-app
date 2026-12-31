@@ -47,6 +47,14 @@ uf_product_macros::define_search_sources! {
     }
 }
 
+/// The lowercased text to match: trimmed, without one leading `@`, so a search for the
+/// handle as people write it ("@admin-agent") finds the service user.
+#[cfg(feature = "ssr")]
+fn needle(query_text: &str) -> String {
+    let text = query_text.trim();
+    text.strip_prefix('@').unwrap_or(text).trim().to_lowercase()
+}
+
 /// Whether a service user's name or handle contains the lowercased `needle`.
 #[cfg(feature = "ssr")]
 fn matches(needle: &str, display_name: &str, handle: &str) -> bool {
@@ -65,7 +73,7 @@ mod ssr {
 
     use lepton_shell::people::sources::SERVICE_USERS;
 
-    use super::{matches, SERVICE_USER_SEARCH_SOURCE_ID};
+    use super::{matches, needle, SERVICE_USER_SEARCH_SOURCE_ID};
 
     /// [`uf_search_core::SearchSourceProvider`] over the service users the caller can read,
     /// registered as `lepton_service_users`.
@@ -143,7 +151,7 @@ mod ssr {
                     .map_err(|e| SearchSourceError::msg(e.to_string()))?,
                 None => false,
             };
-            let needle = query_text.trim().to_lowercase();
+            let needle = needle(query_text);
             // In-memory backends only apply equality predicates, so fetch the rows the
             // caller may read and filter here. Valence's read rule already scopes this to
             // the caller's own service users (or every owner's, for an administrator). An

@@ -64,10 +64,8 @@ pub fn CopyButton(text: String, label: &'static str, test_id: &'static str) -> i
 pub fn TokenReveal(handle: String, token: MintedTokenView) -> impl IntoView {
     let navigate = use_navigate();
     let secret = token.secret.expose().to_string();
-    let summary = format!(
-        "It can call {} as @{handle}, and expires on {}.",
-        token.can_do, token.expires_on
-    );
+    let summary = format!("It can call {} as @{handle}, and expires on ", token.can_do);
+    let expires_on = token.expires_on.clone();
     let scopes = token.scopes.clone();
 
     // Put focus on the copy button so keyboard users land on the next action.
@@ -124,7 +122,11 @@ pub fn TokenReveal(handle: String, token: MintedTokenView) -> impl IntoView {
                             <Subtitle2>"Add it to Claude Code"</Subtitle2>
                         })}
                         {setup}
-                        <div data-testid="service-user-token-summary"><Body1Strong>{summary}</Body1Strong></div>
+                        <div data-testid="service-user-token-summary"><Body1Strong>
+                            {summary}
+                            <Timestamp value=expires_on style=TimestampStyle::Date />
+                            "."
+                        </Body1Strong></div>
                         <Flex gap=FlexGap::Small wrap=FlexWrap::Wrap>
                             <TokenKindBadge kind=TokenKind::Manual />
                             <ScopeBadges keys=scopes />

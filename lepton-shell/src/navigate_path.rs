@@ -74,6 +74,20 @@ pub fn post_signin_target(referer: &str, landed: &str) -> Option<String> {
     None
 }
 
+/// Where to go after sign-in, given the frozen `referer` and the server's `redirect_to`.
+///
+/// This is [`post_signin_target`] with the server's landing as the fallback. With
+/// `stay_on_root`, a `"/"` referer also undoes the `/welcome` default: the in-shell
+/// dialog was opened on `/` and should leave you there.
+#[must_use]
+pub fn signin_landing(referer: &str, redirect_to: &str, stay_on_root: bool) -> String {
+    post_signin_target(referer, redirect_to)
+        .or_else(|| {
+            (stay_on_root && referer == "/" && redirect_to == WELCOME).then(|| "/".to_string())
+        })
+        .unwrap_or_else(|| redirect_to.to_string())
+}
+
 /// Extra checks beyond lepton-auth: ASCII controls/whitespace and `://` smuggling.
 fn is_extra_safe_in_app_path(path: &str) -> bool {
     if !path.starts_with('/') || path.starts_with("//") {
@@ -95,8 +109,39 @@ fn is_extra_safe_in_app_path(path: &str) -> bool {
 mod tests {
     use super::{
         is_extra_safe_in_app_path, post_signin_target, retain_frozen_post_auth_referer,
-        sanitize_post_auth_navigate_path,
+        sanitize_post_auth_navigate_path, signin_landing,
     };
+
+    #[test]
+    fn landing_returns_to_deep_referer_happy() {
+        assert_eq!(
+            signin_landing("/tasks/1?tab=a", "/welcome", false),
+            "/tasks/1?tab=a"
+        );
+    }
+
+    #[test]
+    fn landing_attaches_referer_to_confirm_account_happy() {
+        assert_eq!(
+            signin_landing("/tasks/1", "/user/confirm-account", false),
+            "/user/confirm-account?referer=%2Ftasks%2F1"
+        );
+    }
+
+    #[test]
+    fn landing_root_referer_follows_server_unless_stay_on_root() {
+        assert_eq!(signin_landing("/", "/welcome", false), "/welcome");
+        assert_eq!(signin_landing("/", "/welcome", true), "/");
+        assert_eq!(signin_landing("/", "/user/profile", true), "/user/profile");
+    }
+
+    #[test]
+    fn landing_off_origin_referer_keeps_server_choice_sad() {
+        assert_eq!(
+            signin_landing("//evil.example", "/welcome", true),
+            "/welcome"
+        );
+    }
 
     #[test]
     fn sanitize_keeps_safe_in_app_path_happy() {
