@@ -1,113 +1,154 @@
-//! Option views for the open list: Persona rows, caller rows and status lines.
+//! What the picker hands Orbital's `ChipSelector`: Persona options and titled groups
+//! built from a [`Listing`].
 
-use leptos::prelude::*;
-use orbital_core_components::{Persona, PersonaConfig, PersonaSecondaryText, PersonaSize};
-use orbital_primitives::{
-    AvatarColor, Badge, BadgeAppearance, BadgeSize, ComboboxOption, ComboboxOptionGroup, Flex,
-    FlexAlign, FlexGap, FlexJustify, SpacingHorizontal, SpacingInset, SpacingVertical,
-};
-use uf_product::components::Caption1;
+use orbital_core_components::{ChipOption, ChipOptionGroup};
+use orbital_primitives::BadgeColor;
 
-use super::listing::{Listing, Row};
+use super::listing::Listing;
+use super::types::{kind_badge, PickedPrincipal};
 
-/// A disabled option line whose filter text carries the query, so it shows for any input.
-fn status_option(value: String, text: &str, query: &str) -> impl IntoView {
-    let filter = format!("{text} {query}");
-    let text = text.to_string();
-    view! {
-        <ComboboxOption
-            text=filter
-            value=value
-            disabled=Signal::from(true)
-        >
-            <span data-testid="person-picker-status">
-                <Caption1>{text}</Caption1>
-            </span>
-        </ComboboxOption>
+/// One Persona option for `principal`: its name, second line and photo, an optional kind
+/// badge, and disabled when it can't be picked.
+pub fn chip_option(
+    principal: &PickedPrincipal,
+    badge: Option<(&'static str, BadgeColor)>,
+    disabled: bool,
+) -> ChipOption {
+    let mut option = ChipOption::new(principal.key(), principal.label.clone());
+    if let Some(line) = &principal.secondary {
+        option = option.secondary(line.clone());
     }
+    if let Some(src) = &principal.image_url {
+        option = option.avatar_src(src.clone());
+    }
+    if let Some((text, color)) = badge {
+        option = option.badge(text, color);
+    }
+    if disabled {
+        option = option.disabled();
+    }
+    option
 }
 
-fn row_body(row: &Row) -> AnyView {
-    let secondary = row.principal.secondary.clone().unwrap_or_default();
-    match row.chip.clone() {
-        Some(chip) => view! {
-            <Flex gap=FlexGap::Small align=FlexAlign::Center>
-                {chip.run()}
-                <Caption1>{secondary}</Caption1>
-            </Flex>
-        }
-        .into_any(),
-        None => view! {
-            <Persona config=PersonaConfig {
-                name: Some(row.principal.label.clone()),
-                avatar_src: row.principal.image_url.clone(),
-                size: PersonaSize::Medium,
-                color: AvatarColor::Neutral,
-                ..PersonaConfig::named(row.principal.label.clone())
-            }>
-                <PersonaSecondaryText slot>{secondary}</PersonaSecondaryText>
-            </Persona>
-        }
-        .into_any(),
-    }
+/// The current picks as options, so their chips have names and the open list shows them
+/// first, marked selected.
+pub fn picked_options(picked: &[PickedPrincipal], kind_badges: bool) -> Vec<ChipOption> {
+    picked
+        .iter()
+        .map(|p| {
+            let badge = if kind_badges {
+                kind_badge(&p.kind)
+            } else {
+                None
+            };
+            chip_option(p, badge, false)
+        })
+        .collect()
 }
 
-fn row_view(row: Row) -> impl IntoView {
-    let key = row.principal.key();
-    let kind = row.principal.kind.key();
-    let badge = row.badge.map(|(text, color)| {
-        view! {
-            <span data-testid="person-picker-badge">
-                <Badge appearance=BadgeAppearance::Outline color=color size=BadgeSize::Small>
-                    {text}
-                </Badge>
-            </span>
-        }
-    });
-    let body = row_body(&row);
-    // The vertical inset keeps every row a 44 px touch target on a phone.
-    view! {
-        <ComboboxOption text=row.text value=key.clone() disabled=Signal::from(row.disabled)>
-            <Flex
-                justify=FlexJustify::SpaceBetween
-                align=FlexAlign::Center
-                full_width=true
-                padding=SpacingInset::symmetric(SpacingHorizontal::None, SpacingVertical::XS)
-                attr:data-testid="person-picker-row"
-                attr:data-key=key
-                attr:data-kind=kind
-                attr:data-disabled=row.disabled.to_string()
-            >
-                {body}
-                {badge}
-            </Flex>
-        </ComboboxOption>
-    }
-}
-
-/// The open list's groups, then its status line.
-pub fn listing_view(listing: Listing, query: &str) -> impl IntoView {
-    let Listing { groups, status } = listing;
-    let groups = groups
-        .into_iter()
-        .map(|group| {
-            let empty = group
-                .empty_text
-                .as_deref()
-                .map(|text| status_option(format!("__empty__:{}", group.key), text, query));
-            let rows = group.rows.into_iter().map(row_view).collect_view();
-            view! {
-                <ComboboxOptionGroup
-                    label=group.label
-                    attr:data-testid="person-picker-group"
-                    attr:data-group=group.key.clone()
-                >
-                    {rows}
-                    {empty}
-                </ComboboxOptionGroup>
+/// The listing's groups as titled sections. A group with no rows keeps its place only
+/// when it has text to show instead (a searched source that found nothing, with
+/// `show_sources` on).
+pub fn chip_groups(listing: &Listing) -> Vec<ChipOptionGroup> {
+    listing
+        .groups
+        .iter()
+        .filter(|g| !g.rows.is_empty() || g.empty_text.is_some())
+        .map(|g| {
+            let options = g
+                .rows
+                .iter()
+                .map(|r| chip_option(&r.principal, r.badge, r.disabled))
+                .collect();
+            let group = ChipOptionGroup::new(g.label.clone(), options);
+            match &g.empty_text {
+                Some(text) if g.rows.is_empty() => group.empty_text(text.clone()),
+                _ => group,
             }
         })
-        .collect_view();
-    let status = status.map(|text| status_option("__status__".to_string(), text, query));
-    view! { {groups} {status} }
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::people::listing::fixtures::*;
+    use crate::people::listing::{build_listing, ListingInput};
+
+    #[test]
+    fn option_carries_key_name_second_line_and_photo_happy() {
+        let mut noor = noor();
+        noor.secondary = Some("u1a2b3".into());
+        noor.image_url = Some("/api/files/f1".into());
+        let option = chip_option(&noor, None, false);
+        assert_eq!(option.value, "user:u1");
+        assert_eq!(option.text, "Noor Haddad");
+        assert_eq!(option.secondary.as_deref(), Some("u1a2b3"));
+        assert_eq!(option.avatar_src.as_deref(), Some("/api/files/f1"));
+        assert!(!option.disabled);
+    }
+
+    #[test]
+    fn option_without_photo_or_second_line_sad() {
+        let option = chip_option(&atlas(), None, true);
+        assert!(option.secondary.is_none());
+        assert!(option.avatar_src.is_none());
+        assert!(option.disabled);
+    }
+
+    #[test]
+    fn groups_carry_badges_and_disabled_rows_happy() {
+        let results = [noor(), atlas()];
+        let exclude = [noor()];
+        let listing = build_listing(&ListingInput {
+            exclude: &exclude,
+            kind_badges: true,
+            ..input("no", Some(&results))
+        });
+        let groups = chip_groups(&listing);
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[0].header, "People");
+        assert!(groups[0].options[0].disabled);
+        assert_eq!(
+            groups[0].options[0].badge.as_ref().map(|b| b.text.as_str()),
+            Some("Person")
+        );
+        assert!(!groups[1].options[0].disabled);
+    }
+
+    #[test]
+    fn empty_searched_group_keeps_its_text_with_sources_happy() {
+        let results = [noor()];
+        let listing = build_listing(&ListingInput {
+            show_sources: true,
+            ..input("no", Some(&results))
+        });
+        let groups = chip_groups(&listing);
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[1].header, "Teams · Polaron teams you belong to");
+        assert!(groups[1].options.is_empty());
+        assert_eq!(groups[1].empty_text.as_deref(), Some("No teams match."));
+        assert!(groups[0].empty_text.is_none());
+    }
+
+    #[test]
+    fn empty_group_without_sources_is_left_out_sad() {
+        let results = [noor()];
+        let listing = build_listing(&input("no", Some(&results)));
+        let groups = chip_groups(&listing);
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].header, "People");
+    }
+
+    #[test]
+    fn picks_list_with_kind_badges_only_when_asked_happy() {
+        let picks = [noor(), atlas()];
+        let with = picked_options(&picks, true);
+        assert_eq!(
+            with[1].badge.as_ref().map(|b| b.text.as_str()),
+            Some("Team")
+        );
+        let without = picked_options(&picks, false);
+        assert!(without.iter().all(|o| o.badge.is_none()));
+    }
 }

@@ -501,6 +501,7 @@ fn move_request(name: &str) -> lepton_auth_ui::StepUpRequest {
         description: Some(format!(
             "Enter the code from your authenticator app to move {name}."
         )),
+        action: None,
         policy: lepton_auth_ui::StepUpPolicy::Totp,
     }
 }

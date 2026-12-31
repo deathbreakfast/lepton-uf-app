@@ -76,7 +76,7 @@ mod ssr {
     }
 
     /// Whether the user is still listed: not mid-deletion and, where the viewer may read
-    /// the account status, active.
+    /// the account status, active. Only active users are listed.
     async fn is_listed(v: &Valence, user_id: &str) -> Result<bool, SearchSourceError> {
         match OwnershipService::pending_deletion_gate("user", user_id, v).await {
             Ok(()) => {}
@@ -86,15 +86,12 @@ mod ssr {
         let user = User::get(
             user_id,
             v,
-            valence::use_!(r"In **people search**, we **read the person's account status** so suspended or unverified accounts are left out of person pickers. Only the status is used, and only where the viewer may already read it."),
+            valence::use_!(r"In **people search**, we **read the person's account status** so only active accounts are listed in person pickers. Only the status is used, and only where the viewer may already read it."),
         )
         .await?;
         Ok(match user {
             None => false,
-            Some(user) => !matches!(
-                user.status(),
-                Some(UserStatus::Disabled | UserStatus::PendingVerification)
-            ),
+            Some(user) => matches!(user.status(), Some(UserStatus::Active)),
         })
     }
 

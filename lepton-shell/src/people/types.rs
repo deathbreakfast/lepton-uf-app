@@ -91,11 +91,13 @@ pub struct PickerGroup {
 pub struct PickerOption {
     /// Id, unique within its group.
     pub id: String,
-    /// Text the option is matched and announced by.
+    /// Name on the row and the picked chip; the option is matched and announced by it.
     pub label: String,
-    /// Optional line beside the chip.
+    /// Optional second line under the name.
     pub secondary: Option<String>,
-    /// What the row and the picked chip draw, such as a brand `Tag`.
+    /// Not drawn. The picker shows every row and chip as a Persona from `label` and
+    /// `secondary`, because Orbital's `ChipSelector` takes option data, not views. Kept so
+    /// existing callers still compile.
     pub chip: ViewFn,
     /// The kind this row stands for. With `kind_badges` on, the row ends with that kind's
     /// badge (Person, Team or Service user); the pick stays a [`PrincipalKind::Extra`].

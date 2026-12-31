@@ -1,23 +1,20 @@
 //! [`PersonPicker`]: one typeahead for people, teams and service users.
 
 use std::cell::RefCell;
-use std::time::Duration;
 
-use leptos::ev::KeyboardEvent;
 use leptos::prelude::*;
-use orbital_primitives::{Combobox, ComboboxAppearance, ComboboxBind, Field, Flex, FlexGap};
+use orbital_core_components::{ChipSelector, ChipSelectorMode, ChipSelectorVariant};
+use orbital_primitives::{Field, Flex, FlexGap};
 use uf_product::components::Caption1;
+use uf_product::picker_listing::debounced_search;
 
-use super::chips::PickedChips;
 use super::listing::{build_listing, Listing, ListingInput};
-use super::rows::listing_view;
+use super::rows::{chip_groups, picked_options};
 use super::server::search_people;
-use super::types::{is_searchable, PickedPrincipal, PickerGroup, PrincipalKind};
+use super::types::{PickedPrincipal, PickerGroup, PrincipalKind, MIN_QUERY_CHARS};
 
 /// Rows a search asks for per kind.
 const SEARCH_LIMIT: u32 = 20;
-/// Wait after the last keystroke before searching.
-const DEBOUNCE: Duration = Duration::from_millis(200);
 /// Recent picks kept for the empty box.
 const MAX_RECENTS: usize = 5;
 /// Rows remembered from earlier listings, so a pick still resolves after the list moved on.
@@ -64,77 +61,46 @@ fn searched_kinds(people: bool, teams: bool, service_users: bool) -> Vec<Princip
     .collect()
 }
 
-/// The value after picking `pick`: single mode replaces, multi mode appends once.
-fn with_pick(
-    current: &[PickedPrincipal],
-    pick: PickedPrincipal,
-    single: bool,
-) -> Vec<PickedPrincipal> {
-    if single {
-        return vec![pick];
-    }
-    let mut next = current.to_vec();
-    if !next.iter().any(|p| p.key() == pick.key()) {
-        next.push(pick);
-    }
-    next
+/// The option keys of `picks`, in order.
+fn keys_of(picks: &[PickedPrincipal]) -> Vec<String> {
+    picks.iter().map(PickedPrincipal::key).collect()
 }
 
-/// Server answers for the query, keyed by the query they answer.
-type Answers = RwSignal<Option<(String, Vec<PickedPrincipal>)>>;
+/// The value for the selector's `keys`: current picks keep their data, new keys resolve
+/// against the rows the list has offered, and a key neither knows is dropped.
+fn resolve_keys(
+    keys: &[String],
+    current: &[PickedPrincipal],
+    shown: &[PickedPrincipal],
+) -> Vec<PickedPrincipal> {
+    keys.iter()
+        .filter_map(|key| {
+            current
+                .iter()
+                .chain(shown)
+                .find(|p| p.key() == *key)
+                .cloned()
+        })
+        .collect()
+}
 
-/// Searches 200 ms after `query` stops changing, once it has two characters and `kinds`
-/// isn't empty. Stale answers are dropped.
-fn debounced_search(
-    query: RwSignal<String>,
-    kinds: StoredValue<Vec<PrincipalKind>>,
-) -> (Answers, RwSignal<Option<String>>) {
-    let results: Answers = RwSignal::new(None);
-    let search_error = RwSignal::new(None::<String>);
-    let generation = StoredValue::new(0_u64);
-    Effect::new(move |_| {
-        let q = query.get();
-        generation.update_value(|g| *g += 1);
-        let current = generation.get_value();
-        search_error.set(None);
-        // No searched kind means nothing to ask the server; the listing shows only the
-        // caller's groups.
-        if !is_searchable(&q) || kinds.with_value(Vec::is_empty) {
-            results.set(None);
-            return;
-        }
-        let q = q.trim().to_string();
-        // The timer fires outside any owner; run the search under the picker's, so it
-        // stops with the picker.
-        let owner = Owner::current();
-        set_timeout(
-            move || {
-                if generation.try_get_value() != Some(current) {
-                    return;
-                }
-                let Some(owner) = owner else {
-                    return;
-                };
-                owner.with(|| {
-                    leptos::task::spawn_local_scoped(async move {
-                        let outcome =
-                            search_people(q.clone(), kinds.get_value(), SEARCH_LIMIT).await;
-                        if generation.try_get_value() != Some(current) {
-                            return;
-                        }
-                        let (rows, error) = match outcome {
-                            Ok(rows) => (rows, None),
-                            Err(e) => (Vec::new(), Some(search_error_text(&e))),
-                        };
-                        results.try_set(Some((q, rows)));
-                        search_error.try_set(error);
-                    })
-                });
-            },
-            DEBOUNCE,
-        );
-    });
-    (results, search_error)
+/// What one search came back with: the rows, or the message to show for a failure.
+#[derive(Debug, Default, Clone, PartialEq)]
+struct Found {
+    rows: Vec<PickedPrincipal>,
+    error: Option<String>,
+}
+
+/// Turns a server answer into [`Found`]: a failed search keeps no rows and carries
+/// [`search_error_text`].
+fn found_from(outcome: Result<Vec<PickedPrincipal>, ServerFnError>) -> Found {
+    match outcome {
+        Ok(rows) => Found { rows, error: None },
+        Err(e) => Found {
+            rows: Vec::new(),
+            error: Some(search_error_text(&e)),
+        },
+    }
 }
 
 /// Adds the listing's pickable rows to `shown`, keeping the newest [`MAX_SHOWN`].
@@ -148,27 +114,21 @@ fn remember_shown(shown: &mut Vec<PickedPrincipal>, listing: &Listing) {
     shown.drain(..overflow);
 }
 
-/// The combobox doesn't close on Escape; leaving the input closes it, and focus goes
-/// straight back so the keyboard path carries on.
-fn close_on_escape(ev: &KeyboardEvent) {
-    use leptos::wasm_bindgen::JsCast;
-    if let Some(input) = ev
-        .target()
-        .and_then(|t| t.dyn_into::<leptos::web_sys::HtmlElement>().ok())
-    {
-        let _ = input.blur();
-        let _ = input.focus();
-    }
-}
-
 /// One typeahead for people, teams and service users.
 ///
-/// Rows are Orbital `Persona`s grouped People, Teams and Service users, with a name and a
+/// Built on Orbital's `ChipSelector` in its Persona variant, so picks sit inside the
+/// input. `single` makes it a Persona selector: the one pick shows as a Persona (avatar,
+/// name, second line) and the next pick replaces it. Otherwise each pick is a chip with
+/// an avatar and a remove button. Backspace in an empty box removes the last pick. The open list shows the current picks
+/// first, then the caller's `extra_groups`, then Recent on a short query or People, Teams
+/// and Service users once the server answered. Rows are Personas with a name and a
 /// secondary line (a short id, a team size, "Service user · owned by …"), never an email.
+///
 /// The server search starts after two characters, 200 ms after the last keystroke; an
 /// empty box lists only this page's recent picks and the caller's `extra_groups`, never
-/// the directory. Picks show as chips with a remove button, and Backspace in an empty
-/// box removes the last one. Up and Down move, Enter picks, Esc closes.
+/// the directory. A line at the top of the open list says when it is short and why
+/// ("Type 2 or more letters to search.", "Searching…", "No one matches."). Up and Down
+/// move, Enter picks, Esc closes.
 ///
 /// ```rust,ignore
 /// use lepton_shell::people::{PersonPicker, PickedPrincipal};
@@ -203,8 +163,9 @@ pub fn PersonPicker(
     #[prop(optional, into)]
     extra_groups: Signal<Vec<PickerGroup>>,
     /// Typed text. Pass your own signal to load `extra_groups` for what's typed, such as
-    /// a search over a list too long to send whole. A picked caller row that drops out of
-    /// the groups keeps its chip label but shows initials instead of its own chip media.
+    /// a search over a list too long to send whole. The picker writes it as the person
+    /// types and clears it after a pick; a picked caller row that drops out of the groups
+    /// keeps its chip.
     #[prop(optional)]
     query: Option<RwSignal<String>>,
     /// Input placeholder.
@@ -213,29 +174,42 @@ pub fn PersonPicker(
     /// Field label.
     #[prop(optional, into)]
     label: MaybeProp<String>,
-    /// Disables the input and the chips' remove buttons.
+    /// Shows the picks read-only, with no input and no remove buttons.
     #[prop(optional, into)]
     disabled: Signal<bool>,
     /// Called with the new value after each pick or removal.
     #[prop(optional)]
     on_change: Option<Callback<Vec<PickedPrincipal>>>,
-    /// Name each group's search source in its header, and show searched-but-empty groups.
-    /// Caller groups use their `caption` and `empty_text` when they set them.
+    /// Name each group's search source in its header, and say which searched groups found
+    /// nothing. Caller groups use their `caption` and `empty_text` when they set them.
     #[prop(default = false)]
     show_sources: bool,
-    /// End each row with a Person, Team or Service user badge. Caller rows get one when
-    /// their option sets `kind`.
+    /// End each row and chip with a Person, Team or Service user badge. Caller rows get
+    /// one when their option sets `kind`.
     #[prop(default = false)]
     kind_badges: bool,
 ) -> impl IntoView {
     let kinds = StoredValue::new(searched_kinds(people, teams, service_users));
     let query = query.unwrap_or_else(|| RwSignal::new(String::new()));
-    let selected = RwSignal::new(Vec::<String>::new());
     let recent = RwSignal::new(Vec::<PickedPrincipal>::new());
-    // Rows the list has offered. Single mode writes the option's text into the box before
-    // the pick is read, which re-lists for that text, so picks resolve against this.
+    // Rows the list has offered, so a picked key resolves after the list moved on.
     let shown = StoredValue::new(Vec::<PickedPrincipal>::new());
-    let (results, search_error) = debounced_search(query, kinds);
+    // The selector's keys, kept in step with `value` both ways.
+    let keys = RwSignal::new(value.with_untracked(|v| keys_of(v)));
+    // No searched kind means nothing to ask the server; the listing shows only the
+    // caller's groups.
+    let min_chars = if kinds.with_value(Vec::is_empty) {
+        usize::MAX
+    } else {
+        MIN_QUERY_CHARS
+    };
+    let (results, _) = debounced_search(query, min_chars, move |q| async move {
+        Ok(found_from(
+            search_people(q, kinds.get_value(), SEARCH_LIMIT).await,
+        ))
+    });
+    let search_error =
+        Signal::derive(move || results.with(|r| r.as_ref().and_then(|(_, f)| f.error.clone())));
     Effect::new(move |_| recent.set(recent_picks()));
 
     let listing = Signal::derive(move || {
@@ -249,7 +223,7 @@ pub fn PersonPicker(
                 extra: &extra,
                 kinds,
                 query: &q,
-                results: answered.map(|(_, rows)| rows.as_slice()),
+                results: answered.map(|(_, found)| found.rows.as_slice()),
                 recents: &recents,
                 picked: &picked,
                 exclude: &exclude,
@@ -258,6 +232,13 @@ pub fn PersonPicker(
             })
         })
     });
+    let groups = Signal::derive(move || {
+        let listing = listing.get();
+        shown.update_value(|rows| remember_shown(rows, &listing));
+        chip_groups(&listing)
+    });
+    let picked = Signal::derive(move || value.with(|v| picked_options(v, kind_badges)));
+    let status = MaybeProp::derive(move || listing.with(|l| l.status.map(str::to_string)));
 
     let commit = move |next: Vec<PickedPrincipal>| {
         value.set(next.clone());
@@ -265,73 +246,65 @@ pub fn PersonPicker(
             cb.run(next);
         }
     };
-    let remove = Callback::new(move |key: String| {
-        commit(value.with_untracked(|v| v.iter().filter(|p| p.key() != key).cloned().collect()));
-    });
-
+    // A pick, a removal or Backspace in the selector: resolve its keys into the value.
     Effect::new(move |_| {
-        let Some(key) = selected.get().last().cloned() else {
+        let keys_now = keys.get();
+        let current = value.get_untracked();
+        if keys_of(&current) == keys_now {
             return;
-        };
-        selected.set(Vec::new());
-        query.set(String::new());
-        if let Some(pick) = shown.with_value(|rows| rows.iter().find(|p| p.key() == key).cloned()) {
-            remember(&pick);
-            recent.set(recent_picks());
-            commit(value.with_untracked(|v| with_pick(v, pick, single)));
+        }
+        let next = shown.with_value(|rows| resolve_keys(&keys_now, &current, rows));
+        if next == current {
+            keys.set(keys_of(&current));
+            return;
+        }
+        for pick in next.iter().filter(|p| !current.contains(p)) {
+            remember(pick);
+        }
+        recent.set(recent_picks());
+        commit(next);
+    });
+    // The caller changed the value: show it in the selector.
+    Effect::new(move |_| {
+        let next = value.with(|v| keys_of(v));
+        if keys.with_untracked(|k| *k != next) {
+            keys.set(next);
         }
     });
 
-    let on_keydown = move |ev: KeyboardEvent| match ev.key().as_str() {
-        "Escape" => close_on_escape(&ev),
-        "Backspace" if !disabled.get_untracked() && query.with_untracked(String::is_empty) => {
-            if let Some(last) = value.with_untracked(|v| v.last().map(PickedPrincipal::key)) {
-                remove.run(last);
-            }
-        }
-        _ => {}
-    };
-
-    let options = move || {
-        let listing = listing.get();
-        shown.update_value(|rows| remember_shown(rows, &listing));
-        listing_view(listing, &query.get())
-    };
     let placeholder = Signal::derive(move || {
         placeholder
             .get()
             .filter(|p| !p.trim().is_empty())
             .unwrap_or_else(|| "Search by name".to_string())
     });
-    let appearance = ComboboxAppearance {
-        placeholder: MaybeProp::from(placeholder),
-        disabled,
-        clearable: false,
-        multiselect: Signal::from(!single),
-        // The sources already matched on the server; a team found by id has no query
-        // text in its title and would otherwise be hidden.
-        disable_filter: true,
-        ..Default::default()
+    let aria_label = MaybeProp::derive(move || label.get().or_else(|| Some(placeholder.get())));
+    let mode = if single {
+        ChipSelectorMode::Single
+    } else {
+        ChipSelectorMode::Multiple
     };
+    let on_search = Callback::new(move |text: String| query.set(text));
 
     view! {
         <Flex vertical=true full_width=true attr:data-testid="person-picker">
             <Field label=label>
                 <Flex vertical=true gap=FlexGap::Small full_width=true>
-                    <Flex full_width=true on:keydown=on_keydown>
-                        <Combobox
-                            bind=ComboboxBind::new(query, selected)
-                            appearance=appearance
-                            class="lepton-person-picker__combobox"
-                        >
-                            {options}
-                        </Combobox>
-                    </Flex>
-                    <PickedChips
-                        value=value
-                        extra_groups=extra_groups
+                    // The server already matched the rows, on more than the name (a
+                    // team's id, say), so the selector shows every row it is given.
+                    <ChipSelector
+                        bind=keys
+                        options=picked
+                        groups=groups
+                        mode=mode
+                        variant=ChipSelectorVariant::Persona
+                        placeholder=placeholder
+                        empty_placeholder=placeholder
+                        aria_label=aria_label
+                        on_search=on_search
                         disabled=disabled
-                        on_remove=remove
+                        disable_filter=true
+                        status=status
                     />
                     {move || search_error.get().map(|msg| view! {
                         <span data-testid="person-picker-error" role="alert">
@@ -420,7 +393,6 @@ mod tests {
         let extra_row = &listing.groups[0].rows[0];
         assert_eq!(extra_row.principal.key(), "extra:author");
         assert!(extra_row.badge.is_none());
-        assert!(extra_row.chip.is_some());
         assert!(kind_badge(&PrincipalKind::Extra("x".into())).is_none());
         assert!(listing.groups[1].rows[0].badge.is_some());
     }
@@ -441,16 +413,38 @@ mod tests {
     }
 
     #[test]
-    fn single_pick_replaces_value_happy() {
-        let next = with_pick(&[noor()], atlas(), true);
-        assert_eq!(next, vec![atlas()]);
+    fn found_keeps_rows_on_success_happy() {
+        let found = found_from(Ok(vec![noor()]));
+        assert_eq!(found.rows, vec![noor()]);
+        assert!(found.error.is_none());
     }
 
     #[test]
-    fn multi_pick_appends_once_sad() {
-        let next = with_pick(&[noor()], noor(), false);
-        assert_eq!(next, vec![noor()]);
-        assert_eq!(with_pick(&[noor()], atlas(), false), vec![noor(), atlas()]);
+    fn found_drops_rows_and_hides_transport_detail_sad() {
+        let found = found_from(Err(ServerFnError::Request("reset".into())));
+        assert_eq!(found.rows, vec![]);
+        assert_eq!(
+            found.error.as_deref(),
+            Some("Search isn't working right now. Try again.")
+        );
+    }
+
+    #[test]
+    fn picked_key_resolves_against_offered_rows_happy() {
+        let keys = [atlas().key()];
+        assert_eq!(resolve_keys(&keys, &[noor()], &[atlas()]), vec![atlas()]);
+        let both = [noor().key(), atlas().key()];
+        assert_eq!(
+            resolve_keys(&both, &[noor()], &[atlas()]),
+            vec![noor(), atlas()]
+        );
+    }
+
+    #[test]
+    fn unknown_key_is_dropped_sad() {
+        let keys = [noor().key(), "user:nobody".to_string()];
+        assert_eq!(resolve_keys(&keys, &[noor()], &[]), vec![noor()]);
+        assert_eq!(keys_of(&[noor(), atlas()]), ["user:u1", "team:t1"]);
     }
 
     #[test]
