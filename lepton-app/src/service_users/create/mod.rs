@@ -145,13 +145,9 @@ fn Flow(owner_email: String, tokens_configured: bool) -> impl IntoView {
             </div>
         }
     };
-    let progress = move || format!("Step {} of 3", stage.with(Stage::number));
 
     view! {
         {stepper}
-        <div data-testid="service-user-create-progress" aria-live="polite">
-            <Caption2>{progress}</Caption2>
-        </div>
         {move || match stage.get() {
             Stage::Profile => view! {
                 <ProfileStep

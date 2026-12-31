@@ -2,14 +2,27 @@
 
 use lepton_auth::account_api::WIPE_CONFIRM_PHRASE;
 use lepton_auth::actions::account::WipeAccount;
+use lepton_auth::actions::totp::get_totp_settings_status;
 use leptos::prelude::*;
 use uf_product::components::{Body1, Caption1, Card, CardContent, CardHeader, Subtitle2};
 use uf_product::primitives::*;
 
-/// Account wipe form (Owner): password, type-to-confirm, optional TOTP.
+/// Account wipe form (Owner): password, type-to-confirm, and an authenticator code when
+/// the account has one enrolled.
 #[component]
 pub fn AccountWipeSection() -> impl IntoView {
     let wipe_action = ServerAction::<WipeAccount>::new();
+    let totp = Resource::new(|| (), |()| async move { get_totp_settings_status().await });
+    // Shown unless we know there's no authenticator, so a failed status load can't lock
+    // anyone out of deleting their account.
+    let needs_code = Signal::derive(move || !matches!(totp.get(), Some(Ok(s)) if !s.totp_enabled));
+    // An authenticator enrolled on this page after it loaded: a failed delete reloads the
+    // status so the code field appears for the next try.
+    Effect::new(move |_| {
+        if matches!(wipe_action.value().get(), Some(Err(_))) {
+            totp.refetch();
+        }
+    });
 
     view! {
         <Card>
@@ -24,7 +37,8 @@ pub fn AccountWipeSection() -> impl IntoView {
                         </Body1>
                     </div>
                     <Caption1>
-                        "Type " {WIPE_CONFIRM_PHRASE} " to confirm. Enter your current password. If you use an authenticator app, enter a code too."
+                        "Type " {WIPE_CONFIRM_PHRASE} " to confirm and enter your current password."
+                        {move || needs_code.get().then_some(" Enter a code from your authenticator app too.")}
                     </Caption1>
                     <Show when=move || matches!(wipe_action.value().get(), Some(Err(_)))>
                         <div data-testid="account-wipe-error">
@@ -69,22 +83,28 @@ pub fn AccountWipeSection() -> impl IntoView {
                                         }
                                     />
                                 </Field>
-                                <Field label="Authenticator code (if enabled)">
-                                    <Input
-                                        bind=InputBind {
-                                            name: "totp_code".into(),
-                                            ..InputBind::default()
-                                        }
-                                        appearance=InputAppearance {
-                                            input_type: Signal::from(InputType::Text),
-                                            ..Default::default()
-                                        }
-                                    />
-                                </Field>
-                                <Flex gap=FlexGap::Small>
+                                // WipeAccount always takes `totp_code`; it's empty when no authenticator is enrolled.
+                                <Show
+                                    when=move || needs_code.get()
+                                    fallback=|| view! { <input type="hidden" name="totp_code" value="" /> }
+                                >
+                                    <Field label="Authenticator code">
+                                        <Input
+                                            bind=InputBind {
+                                                name: "totp_code".into(),
+                                                ..InputBind::default()
+                                            }
+                                            appearance=InputAppearance {
+                                                input_type: Signal::from(InputType::Text),
+                                                ..Default::default()
+                                            }
+                                        />
+                                    </Field>
+                                </Show>
+                                <Flex gap=FlexGap::Small justify=FlexJustify::End>
                                     <Button
                                         button_type=ButtonType::Submit
-                                        appearance=ButtonAppearance::Primary
+                                        appearance=ButtonAppearance::Danger
                                         disabled=wipe_action.pending()
                                         attr:data-testid="account-wipe-submit"
                                     >

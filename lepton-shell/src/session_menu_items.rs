@@ -11,7 +11,6 @@ pub(super) fn SessionMenuItems(#[prop(into)] session: Signal<AuthSession>) -> im
             <div data-testid="user-menu-profile">
                 <MenuItem value="profile">"Profile"</MenuItem>
             </div>
-            <MenuItem disabled=true value="preferences">"Preferences"</MenuItem>
             <div data-testid="user-menu-account-settings">
                 <MenuItem value="account_settings">"Account Settings"</MenuItem>
             </div>

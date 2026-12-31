@@ -482,7 +482,7 @@ fn LastUsed(last_used_on: Option<String>) -> impl IntoView {
     match last_used_on {
         Some(at) => view! {
             "Last used "
-            <Timestamp value=at style=TimestampStyle::Date />
+            <Timestamp value=at style=TimestampStyle::Relative />
         }
         .into_any(),
         None => "Never used".into_any(),
@@ -784,7 +784,7 @@ fn DeleteServiceUser(id: String, handle: String) -> impl IntoView {
                         <Flex vertical=true gap=FlexGap::Medium>
                             <div data-testid="service-user-delete-confirm">
                                 <Body1>
-                                    "Its tokens stop working and it can't be brought back. Type its handle to confirm."
+                                    "Its tokens stop working, it leaves every group, and it can't be brought back. Type its handle to confirm."
                                 </Body1>
                             </div>
                             <div data-testid="service-user-delete-handle">
@@ -819,7 +819,7 @@ fn DeleteServiceUser(id: String, handle: String) -> impl IntoView {
                         </Button>
                         <div data-testid="service-user-delete-submit">
                             <Button
-                                appearance=ButtonAppearance::Primary
+                                appearance=ButtonAppearance::Danger
                                 disabled=Signal::derive(move || !matches.get() || busy.get())
                                 on_click=Callback::new(confirm)
                             >
@@ -1026,7 +1026,7 @@ fn TokenRow(
                                 "Cancel"
                             </Button>
                             <div data-testid="service-user-token-revoke-submit">
-                                <Button appearance=ButtonAppearance::Primary on_click=Callback::new(confirm)>
+                                <Button appearance=ButtonAppearance::Danger on_click=Callback::new(confirm)>
                                     "Revoke"
                                 </Button>
                             </div>

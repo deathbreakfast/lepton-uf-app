@@ -142,14 +142,16 @@ test.describe("pw-lepton-service-users", () => {
   test("pw-lepton-service-users-create-full-happy", async ({ page, request, auth }) => {
     const { codes } = await asSuperUser(page, request, auth, "full");
     await openServiceUsers(page, "/user/service-users/new");
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 1 of 3");
+    await expectCurrentStep(page, "Name it");
+    // The Stepper says where you are; there is no separate "Step n of 3" caption.
+    await expect(page.getByText(/Step \d of 3/)).toHaveCount(0);
     await expect(page.getByTestId("service-user-owner")).toContainText("You (");
     const handle = `full-${Date.now()}`;
     await fillProfile(page, "Spectra agent", handle, "Reads metrics for Claude Code");
     await page.getByTestId("service-user-create-submit").getByRole("button").click();
 
     // Step 2: the super user may add the service user to Spectra readers.
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 2 of 3", {
+    await expectCurrentStep(page, "Choose access", {
       timeout: 30_000,
     });
     await page.getByTestId("service-user-access-spectra-read").getByRole("checkbox").check();
@@ -157,7 +159,7 @@ test.describe("pw-lepton-service-users", () => {
     await answerStepUp(page, await codes.next());
 
     // Step 3: Spectra is preselected on the token.
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 3 of 3", {
+    await expectCurrentStep(page, "Get a token", {
       timeout: 30_000,
     });
     await expect(
@@ -253,7 +255,7 @@ test.describe("pw-lepton-service-users", () => {
     await page.getByTestId("service-user-handle-use-suggestion").getByRole("button").click();
     await expect(status).toContainText("is free", { timeout: 30_000 });
     await page.getByTestId("service-user-create-submit").getByRole("button").click();
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 2 of 3", {
+    await expectCurrentStep(page, "Choose access", {
       timeout: 30_000,
     });
   });
@@ -307,7 +309,7 @@ test.describe("pw-lepton-service-users", () => {
     const handle = `stepupsad-${Date.now()}`;
     await fillProfile(page, "Step up sad", handle);
     await page.getByTestId("service-user-create-submit").getByRole("button").click();
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 2 of 3", {
+    await expectCurrentStep(page, "Choose access", {
       timeout: 30_000,
     });
     await page.getByTestId("service-user-access-spectra-read").getByRole("checkbox").check();
@@ -326,7 +328,7 @@ test.describe("pw-lepton-service-users", () => {
     await dialog.getByTestId("step-up-submit").getByRole("button").click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId("step-up-error")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 2 of 3");
+    await expectCurrentStep(page, "Choose access");
     const serviceUserId = await serviceUserIdFromList(page, handle);
     const before = await serviceUserLab(request, { action: "in_readers", service_user_id: serviceUserId });
     expect(before.member).toBe(false);
@@ -362,7 +364,7 @@ test.describe("pw-lepton-service-users", () => {
     await openServiceUsers(page, "/user/service-users/new");
     await fillProfile(page, "No authenticator", `no-totp-${Date.now()}`);
     await page.getByTestId("service-user-create-submit").getByRole("button").click();
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 2 of 3", {
+    await expectCurrentStep(page, "Choose access", {
       timeout: 30_000,
     });
     const notice = page.getByTestId("service-user-needs-authenticator");
@@ -517,7 +519,7 @@ test.describe("pw-lepton-service-users", () => {
     }
     await expect(submit).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 2 of 3", {
+    await expectCurrentStep(page, "Choose access", {
       timeout: 30_000,
     });
     await tokenOnlyToReveal(page, codes);
@@ -616,13 +618,13 @@ test.describe("pw-su-detail", () => {
     const handle = `detail-${Date.now()}`;
     await fillProfile(page, "Spectra agent", handle, "Reads metrics");
     await page.getByTestId("service-user-create-submit").getByRole("button").click();
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 2 of 3", {
+    await expectCurrentStep(page, "Choose access", {
       timeout: 30_000,
     });
     await page.getByTestId("service-user-access-spectra-read").getByRole("checkbox").check();
     await page.getByTestId("service-user-access-continue").getByRole("button").click();
     await answerStepUp(page, await codes.next());
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 3 of 3", {
+    await expectCurrentStep(page, "Get a token", {
       timeout: 30_000,
     });
     const serviceUserId = await serviceUserIdFromList(page, handle);
@@ -802,11 +804,22 @@ test.describe("pw-su-detail", () => {
 
 const LOOKS = ["desktop-light", "phone", "desktop-dark"] as const;
 
+/** The create flow's Stepper marks `label` as the current step (aria-current="step"). */
+async function expectCurrentStep(page: Page, label: string, opts?: { timeout?: number }) {
+  await expect(
+    page.getByTestId("service-user-create-stepper").locator('[aria-current="step"]'),
+  ).toContainText(label, opts);
+}
+
 /** Open the Delete dialog on the detail page. */
 async function openDeleteDialog(page: Page) {
   await page.getByTestId("service-user-detail-delete").getByRole("button").click();
   await expect(page.getByTestId("service-user-delete-confirm")).toContainText(
-    "can't be brought back",
+    "it leaves every group, and it can't be brought back",
+  );
+  // Deleting can't be undone, so the confirm carries Orbital's danger appearance.
+  await expect(page.getByTestId("service-user-delete-submit").getByRole("button")).toHaveClass(
+    /orbital-button--danger/,
   );
 }
 
@@ -935,7 +948,9 @@ test.describe("pw-su-delete-tokens", () => {
         "stops working",
       );
       await expectNoA11yViolations(page, `revoke confirm (${look})`);
-      await dialog.getByTestId("service-user-token-revoke-submit").getByRole("button").click();
+      const revoke = dialog.getByTestId("service-user-token-revoke-submit").getByRole("button");
+      await expect(revoke).toHaveClass(/orbital-button--danger/);
+      await revoke.click();
 
       await expect(
         page.getByRole("status").filter({ hasText: "Token “Seeded token 0” revoked" }),
@@ -1013,7 +1028,7 @@ test.describe("pw-su-delete-tokens", () => {
     await openServiceUsers(page, "/user/service-users/new");
     await fillProfile(page, "Detail agent", handle, "Detail tests");
     await page.getByTestId("service-user-create-submit").getByRole("button").click();
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 2 of 3", {
+    await expectCurrentStep(page, "Choose access", {
       timeout: 30_000,
     });
     if (withReaders) {
@@ -1023,7 +1038,7 @@ test.describe("pw-su-delete-tokens", () => {
     } else {
       await page.getByTestId("service-user-access-skip").getByRole("button").click();
     }
-    await expect(page.getByTestId("service-user-create-progress")).toContainText("Step 3 of 3", {
+    await expectCurrentStep(page, "Get a token", {
       timeout: 30_000,
     });
     return serviceUserIdFromList(page, handle);

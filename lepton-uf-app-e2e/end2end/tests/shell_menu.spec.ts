@@ -38,6 +38,9 @@ test.describe("pw-shell-menu", () => {
     await expect(page.getByTestId("user-menu-profile")).toBeVisible({
       timeout: 15_000,
     });
+    // Preferences stays out of the menu until it does something.
+    await expect(page.getByRole("menuitem", { name: "Preferences" })).toHaveCount(0);
+    await expect(page.getByText("Preferences", { exact: true })).toHaveCount(0);
     await page.getByTestId("user-menu-profile").click();
     await expect(page).toHaveURL(/\/user\/profile/, { timeout: 60_000 });
     await waitForAppReady(page);
