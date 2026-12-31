@@ -1204,6 +1204,30 @@ test.describe("pw-su-delete-tokens", () => {
     await expect(again.getByTestId("service-user-change-access-submit").getByRole("button")).toBeDisabled();
   });
 
+  test("pw-su-group-indirect-no-remove", async ({ page, request, auth }) => {
+    const { email } = await asCreatorWithTotp(page, request, auth, "groupnest");
+    const [serviceUser] = await seedServiceUsers(request, email, `groupnest${Date.now()}`, 1);
+    await serviceUserLab(request, {
+      action: "seed_memberships",
+      service_user_id: serviceUser.id,
+      groups: 1,
+      permissions: 0,
+    });
+    await serviceUserLab(request, {
+      action: "seed_indirect_group",
+      service_user_id: serviceUser.id,
+    });
+
+    await openDetail(page, serviceUser.id);
+    const rows = page.getByTestId("service-user-detail-groups").getByTestId("service-user-detail-group-row");
+    await expect(rows).toHaveCount(2, { timeout: 30_000 });
+    // A direct group keeps its Remove; the outer group has none and says why.
+    await expect(rows.filter({ hasText: "Lab group 000" }).getByTestId("service-user-detail-group-remove")).toHaveCount(1);
+    const outer = rows.filter({ hasText: "Lab outer group" });
+    await expect(outer.getByTestId("service-user-detail-group-remove")).toHaveCount(0);
+    await expect(outer.getByTestId("service-user-detail-group-indirect")).toContainText("Through a nested group");
+  });
+
   test("pw-su-group-remove-refused-sad", async ({ page, request, auth }) => {
     const { email, codes } = await asCreatorWithTotp(page, request, auth, "groupkeep");
     const [serviceUser] = await seedServiceUsers(request, email, `groupkeep${Date.now()}`, 1);

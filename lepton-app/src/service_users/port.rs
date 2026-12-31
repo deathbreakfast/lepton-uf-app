@@ -99,6 +99,15 @@ pub struct ServiceUserGroupView {
     pub name: String,
     /// What the group is for. Empty when the group has no description.
     pub description: String,
+    /// Whether the service user is a member of this group itself. `false` when it
+    /// holds the group only through a nested group it sits in, where removing it
+    /// from this group changes nothing, so the page offers no Remove.
+    #[serde(default = "default_direct")]
+    pub direct: bool,
+}
+
+fn default_direct() -> bool {
+    true
 }
 
 /// A permission the service user holds through one of its groups.
