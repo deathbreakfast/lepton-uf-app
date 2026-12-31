@@ -1164,6 +1164,7 @@ fn GroupRow(
         id: group_id,
         name,
         description,
+        direct,
     } = group;
     let title = format!("Remove @{handle} from {name}?");
     let body = format!(
@@ -1201,14 +1202,26 @@ fn GroupRow(
                     <Body1Strong>{name}</Body1Strong>
                     {(!description.is_empty()).then(|| view! { <Caption2>{description}</Caption2> })}
                 </Flex>
-                <div data-testid="service-user-detail-group-remove">
-                    <Button
-                        appearance=ButtonAppearance::Secondary
-                        on_click=Callback::new(move |_| open.set(true))
-                    >
-                        "Remove"
-                    </Button>
-                </div>
+                {if direct {
+                    view! {
+                        <div data-testid="service-user-detail-group-remove">
+                            <Button
+                                appearance=ButtonAppearance::Secondary
+                                on_click=Callback::new(move |_| open.set(true))
+                            >
+                                "Remove"
+                            </Button>
+                        </div>
+                    }
+                    .into_any()
+                } else {
+                    view! {
+                        <div data-testid="service-user-detail-group-indirect">
+                            <Caption2>"Through a nested group"</Caption2>
+                        </div>
+                    }
+                    .into_any()
+                }}
             </Flex>
             <Dialog open=open>
                 <DialogSurface>

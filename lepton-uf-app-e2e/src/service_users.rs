@@ -91,6 +91,7 @@ impl LabTokens {
                     id: format!("lab_group_{i:03}"),
                     name: name.clone(),
                     description: format!("Seeded group {i}."),
+                    direct: true,
                 })
                 .collect(),
             permissions: (0..permissions)
@@ -106,6 +107,21 @@ impl LabTokens {
         };
         if let Ok(mut m) = self.memberships.lock() {
             m.insert(service_user.to_string(), membership);
+        }
+    }
+
+    /// Add a group `service_user` holds only through a nested group.
+    pub fn seed_indirect_group(&self, service_user: &str) {
+        if let Ok(mut m) = self.memberships.lock() {
+            m.entry(service_user.to_string())
+                .or_default()
+                .groups
+                .push(ServiceUserGroupView {
+                    id: "lab_outer_group".to_string(),
+                    name: "Lab outer group".to_string(),
+                    description: "Holds a group the service user is in.".to_string(),
+                    direct: false,
+                });
         }
     }
 
@@ -125,6 +141,7 @@ impl LabTokens {
             id: LAB_READERS_GROUP_ID.to_string(),
             name: LAB_READERS_GROUP_NAME.to_string(),
             description: LAB_READERS_GROUP_DESCRIPTION.to_string(),
+            direct: true,
         });
         entry.permissions.push(ServiceUserPermissionView {
             name: LAB_READ_PERMISSION.to_string(),
@@ -586,6 +603,8 @@ pub enum ServiceUserLabRequest {
         groups: usize,
         permissions: usize,
     },
+    /// Also list a group the service user holds only through a nested group.
+    SeedIndirectGroup { service_user_id: String },
     /// Public ids of the service user's tokens.
     Tokens { service_user_id: String },
     /// Whether the service user is `active` or `suspended`.
@@ -695,6 +714,10 @@ pub async fn service_user_lab(
             permissions,
         } => {
             tokens.seed_memberships(&service_user_id, groups, permissions);
+            serde_json::json!({ "ok": true })
+        }
+        ServiceUserLabRequest::SeedIndirectGroup { service_user_id } => {
+            tokens.seed_indirect_group(&service_user_id);
             serde_json::json!({ "ok": true })
         }
         ServiceUserLabRequest::Status { service_user_id } => {
