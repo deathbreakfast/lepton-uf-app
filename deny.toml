@@ -46,6 +46,8 @@ highlight = "all"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-git = [
+    # The lepton [patch] in Cargo.toml; remove together with it.
+    "https://github.com/deathbreakfast/lepton",
     "https://github.com/unified-field-dev/Spectra",
     "https://github.com/unified-field-dev/boson",
     "https://github.com/unified-field-dev/boson-valence-identity",
