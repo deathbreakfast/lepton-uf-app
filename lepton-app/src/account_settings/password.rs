@@ -38,7 +38,7 @@ pub(super) fn ChangePasswordCard(
                                     .value()
                                     .get()
                                     .and_then(Result::err)
-                                    .map(|e| e.to_string())
+                                    .map(|e| lepton_auth_ui::friendly_error(&e))
                                     .unwrap_or_default()
                             }}
                         </MessageBar>

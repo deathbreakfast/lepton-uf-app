@@ -142,6 +142,7 @@ async fn give_photo(system: &Valence, person_id: &str, display_name: &str, statu
         status,
         RecordId::new("user", person_id),
         now,
+        None,
     )
     .expect("photo");
     ProfilePhoto::upsert(&photo_id, photo, system, valence::use_!(r"**Test:** Fixture **Profile Photo** save for the people search tests so a profile has a photo in a known scan state. CI and developers running the suite only."))

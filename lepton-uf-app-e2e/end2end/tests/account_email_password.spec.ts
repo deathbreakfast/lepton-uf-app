@@ -105,8 +105,11 @@ test.describe("pw-account-email-password", () => {
       })
       .first();
     await expect(
-      changePasswordCard.getByText(/Current password is incorrect/i),
+      changePasswordCard.getByText(
+        "That isn't your current password. Check it and try again.",
+      ),
     ).toBeVisible({ timeout: 30_000 });
+    await expect(changePasswordCard).not.toContainText(/server function/);
   });
 
   // @external: it reads the email out of Mailpit, a service outside the app.

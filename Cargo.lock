@@ -2444,7 +2444,7 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 [[package]]
 name = "lepton"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#3b467a42ed3ffa8b8e8a59360f9e192382cdfaea"
+source = "git+https://github.com/deathbreakfast/lepton?branch=agent%2Flep-ux-errors#f715e73ab922d74df76117cdc0d3438c0b38b5bd"
 dependencies = [
  "lepton-host-adapter",
 ]
@@ -2495,7 +2495,7 @@ dependencies = [
 [[package]]
 name = "lepton-auth"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#3b467a42ed3ffa8b8e8a59360f9e192382cdfaea"
+source = "git+https://github.com/deathbreakfast/lepton?branch=agent%2Flep-ux-errors#f715e73ab922d74df76117cdc0d3438c0b38b5bd"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2583,7 +2583,7 @@ dependencies = [
 [[package]]
 name = "lepton-auth-ui"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#3b467a42ed3ffa8b8e8a59360f9e192382cdfaea"
+source = "git+https://github.com/deathbreakfast/lepton?branch=agent%2Flep-ux-errors#f715e73ab922d74df76117cdc0d3438c0b38b5bd"
 dependencies = [
  "cfg-if",
  "lepton-auth",
@@ -2601,7 +2601,7 @@ dependencies = [
 [[package]]
 name = "lepton-e2e"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#3b467a42ed3ffa8b8e8a59360f9e192382cdfaea"
+source = "git+https://github.com/deathbreakfast/lepton?branch=agent%2Flep-ux-errors#f715e73ab922d74df76117cdc0d3438c0b38b5bd"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2626,7 +2626,7 @@ dependencies = [
 [[package]]
 name = "lepton-host-adapter"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#3b467a42ed3ffa8b8e8a59360f9e192382cdfaea"
+source = "git+https://github.com/deathbreakfast/lepton?branch=agent%2Flep-ux-errors#f715e73ab922d74df76117cdc0d3438c0b38b5bd"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2659,7 +2659,7 @@ dependencies = [
 [[package]]
 name = "lepton-identity"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#3b467a42ed3ffa8b8e8a59360f9e192382cdfaea"
+source = "git+https://github.com/deathbreakfast/lepton?branch=agent%2Flep-ux-errors#f715e73ab922d74df76117cdc0d3438c0b38b5bd"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2722,7 +2722,7 @@ dependencies = [
 [[package]]
 name = "lepton-sms"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#3b467a42ed3ffa8b8e8a59360f9e192382cdfaea"
+source = "git+https://github.com/deathbreakfast/lepton?branch=agent%2Flep-ux-errors#f715e73ab922d74df76117cdc0d3438c0b38b5bd"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2737,7 +2737,7 @@ dependencies = [
 [[package]]
 name = "lepton-smtp"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#3b467a42ed3ffa8b8e8a59360f9e192382cdfaea"
+source = "git+https://github.com/deathbreakfast/lepton?branch=agent%2Flep-ux-errors#f715e73ab922d74df76117cdc0d3438c0b38b5bd"
 dependencies = [
  "async-trait",
  "hickory-resolver",
@@ -2753,7 +2753,7 @@ dependencies = [
 [[package]]
 name = "lepton-test-support"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/lepton?branch=main#3b467a42ed3ffa8b8e8a59360f9e192382cdfaea"
+source = "git+https://github.com/deathbreakfast/lepton?branch=agent%2Flep-ux-errors#f715e73ab922d74df76117cdc0d3438c0b38b5bd"
 dependencies = [
  "axum",
  "chrono",

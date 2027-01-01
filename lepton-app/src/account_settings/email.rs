@@ -89,7 +89,7 @@ pub(super) fn EmailOverviewCard(
                                                 .value()
                                                 .get()
                                                 .and_then(Result::err)
-                                                .map_or_else(|| "Unable to verify email right now.".to_string(), |e| e.to_string())
+                                                .map_or_else(|| "Unable to verify email right now.".to_string(), |e| lepton_auth_ui::friendly_error(&e))
                                         }}
                                     </MessageBar>
                                 </Show>
@@ -112,7 +112,7 @@ pub(super) fn EmailOverviewCard(
                                         .value()
                                         .get()
                                         .and_then(Result::err)
-                                        .map_or_else(|| "Unable to verify email right now.".to_string(), |e| e.to_string())
+                                        .map_or_else(|| "Unable to verify email right now.".to_string(), |e| lepton_auth_ui::friendly_error(&e))
                                 }}
                             </MessageBar>
                         </Show>
@@ -147,7 +147,7 @@ pub(super) fn EmailOverviewCard(
                                         .value()
                                         .get()
                                         .and_then(Result::err)
-                                        .map_or_else(|| "Unable to send verification email right now.".to_string(), |e| e.to_string())
+                                        .map_or_else(|| "Unable to send verification email right now.".to_string(), |e| lepton_auth_ui::friendly_error(&e))
                                 }}
                             </MessageBar>
                         </Show>
@@ -181,7 +181,7 @@ pub(super) fn ChangeEmailCard(
                                     .value()
                                     .get()
                                     .and_then(Result::err)
-                                    .map(|e| e.to_string())
+                                    .map(|e| lepton_auth_ui::friendly_error(&e))
                                     .unwrap_or_default()
                             }}
                         </MessageBar>
